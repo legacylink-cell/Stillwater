@@ -1,5 +1,8 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Request
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
+import asyncio
+import re
+from bson import ObjectId
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -17,10 +20,13 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone  # noqa: E402
+from emergentintegrations.llm.openai import OpenAITextToSpeech  # noqa: E402
+from motor.motor_asyncio import AsyncIOMotorGridFSBucket  # noqa: E402
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+audio_fs = AsyncIOMotorGridFSBucket(db, bucket_name="audio")
 EMERGENT_LLM_KEY = os.environ['EMERGENT_LLM_KEY']
 EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
@@ -263,6 +269,87 @@ async def get_script(script_id: str, request: Request):
     if not doc:
         raise HTTPException(status_code=404, detail="Not found")
     return Script(**doc)
+
+
+# ---------- Voice narration (OpenAI TTS) ----------
+TTS_MODEL = "gpt-4o-mini-tts"
+TTS_VOICE = "coral"
+TTS_INSTRUCTIONS = (
+    "You are a gentle female meditation guide. Speak slowly, softly and warmly, with a calm, "
+    "soothing, unhurried tone. Leave long, relaxed pauses at every '...' and between paragraphs. "
+    "Never sound energetic or salesy."
+)
+TTS_FALLBACK = ("tts-1", "shimmer")
+tts_locks: dict = {}
+
+
+def clean_for_tts(text: str) -> str:
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"[*_#>~|`]", "", text)
+    return re.sub(r"[ \t]+", " ", text).strip()
+
+
+def chunk_text(text: str, limit: int = 3000) -> List[str]:
+    chunks, cur = [], ""
+    for para in text.split("\n\n"):
+        para = para.strip()
+        if not para:
+            continue
+        if cur and len(cur) + len(para) + 2 > limit:
+            chunks.append(cur)
+            cur = ""
+        cur = f"{cur}\n\n{para}" if cur else para[:limit]
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+async def synthesize(text: str) -> bytes:
+    tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
+    out = []
+    for chunk in chunk_text(text):
+        try:
+            audio = await asyncio.wait_for(
+                tts.generate_speech(text=chunk, model=TTS_MODEL, voice=TTS_VOICE,
+                                    instructions=TTS_INSTRUCTIONS, response_format="mp3"), timeout=120)
+        except Exception:  # noqa: BLE001
+            logger.exception("primary TTS failed, using fallback")
+            audio = await asyncio.wait_for(
+                tts.generate_speech(text=chunk, model=TTS_FALLBACK[0], voice=TTS_FALLBACK[1],
+                                    speed=0.9, response_format="mp3"), timeout=120)
+        out.append(audio)
+    return b"".join(out)
+
+
+@api_router.post("/meditations/{script_id}/audio")
+async def script_audio(script_id: str, request: Request):
+    user = await get_current_user(request)
+    doc = await db.scripts.find_one({"id": script_id, "user_id": user.user_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Not found")
+    lock = tts_locks.setdefault(script_id, asyncio.Lock())
+    async with lock:
+        doc = await db.scripts.find_one({"id": script_id}, {"_id": 0, "audio_file_id": 1, "title": 1, "content": 1})
+        if not doc.get("audio_file_id"):
+            try:
+                audio = await synthesize(clean_for_tts(f"{doc['title']}.\n\n{doc['content']}"))
+            except Exception:  # noqa: BLE001
+                logger.exception("TTS failed for %s", script_id)
+                raise HTTPException(status_code=502, detail="Voice generation failed")
+            file_id = await audio_fs.upload_from_stream(f"{script_id}.mp3", audio)
+            await db.scripts.update_one({"id": script_id}, {"$set": {"audio_file_id": str(file_id)}})
+    tts_locks.pop(script_id, None)
+    return {"url": f"/api/audio/{script_id}.mp3"}
+
+
+@api_router.get("/audio/{script_id}.mp3")
+async def get_audio(script_id: str):
+    doc = await db.scripts.find_one({"id": script_id}, {"_id": 0, "audio_file_id": 1})
+    if not doc or not doc.get("audio_file_id"):
+        raise HTTPException(status_code=404, detail="Audio not found")
+    stream = await audio_fs.open_download_stream(ObjectId(doc["audio_file_id"]))
+    data = await stream.read()
+    return Response(content=data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000"})
 
 
 @api_router.get("/")

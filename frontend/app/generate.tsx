@@ -6,7 +6,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { streamMeditation, type Script } from "@/src/api";
+import { api, streamMeditation, type Script } from "@/src/api";
 import { Press } from "@/src/components/press";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -37,6 +37,8 @@ export default function Generate() {
         setText((t) => t + d),
       );
       setScript(s);
+      // Start recording the narrator's voice right away so it's ready by the time the session opens.
+      api(`/meditations/${s.id}/audio`, { method: "POST" }).catch(() => {});
     } catch (e: any) {
       setError(e?.message ?? "Something went wrong.");
     } finally {

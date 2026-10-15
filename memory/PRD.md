@@ -24,8 +24,12 @@
 - Profile: account info, sign out
 - All tests passed (iteration_1)
 
+- Voice narration (Jun 2026): AI meditations read aloud by a calm female voice (OpenAI gpt-4o-mini-tts "coral", fallback tts-1 "shimmer"), audio cached in MongoDB GridFS, played with expo-audio; mute, skip/retry voice, session stretches to fit narration (iteration_3 passed)
+
 ## Backlog
 - P1: ambient sounds / bell at start/end (expo-audio)
+- P1: background/lock-screen narration (needs native build)
+- P2: voice picker (choose between several female/male guides)
 - P1: daily reminder (local notification)
 - P2: premium subscription for unlimited AI meditations (RevenueCat)
 - P2: AI voice narration of scripts (OpenAI TTS)

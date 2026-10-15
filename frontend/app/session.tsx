@@ -3,12 +3,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, ScrollView, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, BackHandler, Platform, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, type Script } from "@/src/api";
+import { getNarrator, prepareNarration, stopNarration } from "@/src/audio";
 import { Press } from "@/src/components/press";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -21,7 +22,8 @@ export default function Session() {
   const router = useRouter();
   const qc = useQueryClient();
   const params = useLocalSearchParams<{ minutes: string; kind: string; title: string; scriptId?: string; mood?: string }>();
-  const total = Math.max(1, parseInt(params.minutes ?? "5", 10)) * 60;
+  const baseTotal = Math.max(1, parseInt(params.minutes ?? "5", 10)) * 60;
+  const [total, setTotal] = useState(baseTotal);
 
   const script = useQuery({
     queryKey: ["script", params.scriptId],
@@ -32,13 +34,76 @@ export default function Session() {
   const [running, setRunning] = useState(false);
   const [spent, setSpent] = useState(0); // seconds elapsed
   const [done, setDone] = useState<null | { secs: number; ok: boolean }>(null);
+  const [voice, setVoice] = useState<"off" | "loading" | "ready" | "error">(params.scriptId ? "loading" : "off");
+  const [muted, setMuted] = useState(false);
   const anchor = useRef<{ at: number; base: number }>({ at: 0, base: 0 });
   const finished = useRef(false);
+  const voiceReq = useRef(0);
+
+  const loadVoice = useCallback(async () => {
+    if (!params.scriptId) return;
+    const req = ++voiceReq.current;
+    setVoice("loading");
+    try {
+      const { url } = await api<{ url: string }>(`/meditations/${params.scriptId}/audio`, { method: "POST" });
+      if (req !== voiceReq.current) return;
+      await prepareNarration(`${process.env.EXPO_PUBLIC_BACKEND_URL}${url}`);
+      setVoice("ready");
+    } catch (e) {
+      console.warn("[narration] failed to prepare voice", e);
+      if (req === voiceReq.current) setVoice("error");
+    }
+  }, [params.scriptId]);
+
+  useEffect(() => {
+    loadVoice();
+    return () => {
+      voiceReq.current++;
+      stopNarration();
+    };
+  }, [loadVoice]);
+
+  // Stretch the session so the narrator always gets to finish.
+  useEffect(() => {
+    if (voice !== "ready") return;
+    const sub = getNarrator().addListener("playbackStatusUpdate", (s) => {
+      if (s.isLoaded && s.duration > 0) setTotal(Math.max(baseTotal, Math.ceil(s.duration) + 5));
+    });
+    return () => sub.remove();
+  }, [voice, baseTotal]);
+
+  const skipVoice = () => {
+    voiceReq.current++;
+    stopNarration();
+    setVoice("off");
+  };
+
+  // Pause everything when the app goes to the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st !== "active") {
+        setRunning(false);
+        if (voice === "ready") getNarrator().pause();
+      }
+    });
+    return () => sub.remove();
+  }, [voice]);
+
+  // Android back button: stop the narration and leave.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      stopNarration();
+      router.back();
+      return true;
+    });
+    return () => sub.remove();
+  }, [router]);
 
   const finish = async (secs: number) => {
     if (finished.current) return;
     finished.current = true;
     setRunning(false);
+    stopNarration();
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (secs < 30) {
       router.back();
@@ -78,9 +143,20 @@ export default function Session() {
     if (!running) {
       anchor.current = { at: Date.now(), base: spent };
       if (Platform.OS !== "web" && spent === 0) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      if (voice === "ready") getNarrator().play();
+    } else if (voice === "ready") {
+      getNarrator().pause();
     }
     setRunning((r) => !r);
   };
+
+  const toggleMute = () => {
+    const next = !muted;
+    getNarrator().muted = next;
+    setMuted(next);
+  };
+
+  const voiceLoading = voice === "loading";
 
   const remaining = total - spent;
   const progress = spent / total;
@@ -119,8 +195,39 @@ export default function Session() {
         <Text style={styles.topTitle} numberOfLines={1} testID="session-title">
           {script.data?.title ?? params.title}
         </Text>
-        <View style={{ width: 44 }} />
+        {voice === "ready" ? (
+          <Press testID="session-mute-button" style={styles.iconBtn} onPress={toggleMute} accessibilityLabel={muted ? "Unmute voice" : "Mute voice"}>
+            <Feather name={muted ? "volume-x" : "volume-2"} size={22} color={colors.onSurface} />
+          </Press>
+        ) : (
+          <View style={{ width: 44 }} />
+        )}
       </View>
+
+      {voice !== "off" && voice !== "ready" ? (
+        <View style={styles.voiceBar} testID="session-voice-status">
+          {voiceLoading ? (
+            <>
+              <ActivityIndicator size="small" color={colors.brandPrimary} />
+              <Text style={styles.voiceText}>{"Preparing your guide's voice…"}</Text>
+              <Press testID="session-skip-voice-button" onPress={skipVoice} style={styles.voiceAction}>
+                <Text style={styles.voiceActionText}>Skip</Text>
+              </Press>
+            </>
+          ) : (
+            <>
+              <Feather name="alert-circle" size={16} color={colors.error} />
+              <Text style={styles.voiceText}>{"Couldn't load the voice."}</Text>
+              <Press testID="session-voice-retry-button" onPress={loadVoice} style={styles.voiceAction}>
+                <Text style={styles.voiceActionText}>Retry</Text>
+              </Press>
+              <Press testID="session-voice-continue-silent" onPress={skipVoice} style={styles.voiceAction}>
+                <Text style={styles.voiceActionText}>Read silently</Text>
+              </Press>
+            </>
+          )}
+        </View>
+      ) : null}
 
       <View style={styles.timerWrap}>
         <Text style={styles.timer} testID="session-timer">{fmt(remaining)}</Text>
@@ -150,7 +257,12 @@ export default function Session() {
       )}
 
       <View style={[styles.controls, { paddingBottom: insets.bottom + spacing.xl }]}>
-        <Press testID="session-play-pause-button" style={styles.play} onPress={toggle}>
+        <Press
+          testID="session-play-pause-button"
+          style={[styles.play, voiceLoading && { opacity: 0.4 }]}
+          onPress={toggle}
+          disabled={voiceLoading}
+        >
           <Feather name={running ? "pause" : "play"} size={30} color={colors.onBrandPrimary} />
         </Press>
         {spent >= 30 && !running ? (
@@ -169,6 +281,22 @@ const useStyles = makeStyles((c) => ({
   center: { alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.xl },
   top: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.lg, gap: spacing.sm },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  voiceBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    minHeight: 44,
+    borderRadius: radius.pill,
+    backgroundColor: c.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  voiceText: { flex: 1, fontSize: 13, color: c.onSurfaceSecondary },
+  voiceAction: { height: 44, justifyContent: "center", paddingHorizontal: spacing.xs },
+  voiceActionText: { fontSize: 13, fontWeight: "600", color: c.brandPrimary },
   topTitle: { flex: 1, textAlign: "center", fontSize: 15, fontWeight: "600", color: c.onSurfaceSecondary },
   timerWrap: { alignItems: "center", paddingVertical: spacing["2xl"] },
   timer: { fontFamily: fonts.display, fontSize: 76, color: c.onSurface, fontVariant: ["tabular-nums"] },
