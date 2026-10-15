@@ -43,6 +43,13 @@ export default function Home() {
           <Feather name="sunrise" size={16} color={colors.onBrandTertiary} />
           <Text style={styles.streakText}>{stats.data?.current_streak ?? 0} day streak</Text>
         </View>
+        <Press testID="home-profile-button" style={styles.avatarBtn} onPress={() => router.push("/profile")} accessibilityLabel="Profile">
+          {user?.picture ? (
+            <Image source={{ uri: user.picture }} style={styles.avatar} />
+          ) : (
+            <Feather name="user" size={20} color={colors.onSurface} />
+          )}
+        </Press>
       </View>
 
       <ScrollView
@@ -135,6 +142,16 @@ const useStyles = makeStyles((c) => ({
     borderRadius: radius.pill,
   },
   streakText: { fontSize: 13, fontWeight: "600", color: c.onBrandTertiary },
+  avatarBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: c.surfaceTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  avatar: { width: 44, height: 44 },
   hero: { height: 300, borderRadius: radius.lg, overflow: "hidden", backgroundColor: c.surfaceTertiary },
   heroBody: { position: "absolute", left: spacing.xl, right: spacing.xl, bottom: spacing.xl, gap: spacing.sm },
   heroEyebrow: { color: "#F9F6F0", fontSize: 11, letterSpacing: 1.6, fontWeight: "600", opacity: 0.85 },

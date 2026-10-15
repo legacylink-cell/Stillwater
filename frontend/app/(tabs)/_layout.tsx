@@ -20,13 +20,13 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Icon sf="wind" />
           <NativeTabs.Trigger.Label>Breathe</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="kids">
+          <NativeTabs.Trigger.Icon sf="star.fill" />
+          <NativeTabs.Trigger.Label>Kids</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="journey">
           <NativeTabs.Trigger.Icon sf="leaf.fill" />
           <NativeTabs.Trigger.Label>Journey</NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="profile">
-          <NativeTabs.Trigger.Icon sf="person.fill" />
-          <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
     );
@@ -54,8 +54,8 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: "Today", tabBarIcon: icon("sun"), tabBarButtonTestID: "tab-today" }} />
       <Tabs.Screen name="breathe" options={{ title: "Breathe", tabBarIcon: icon("wind"), tabBarButtonTestID: "tab-breathe" }} />
+      <Tabs.Screen name="kids" options={{ title: "Kids", tabBarIcon: icon("star"), tabBarButtonTestID: "tab-kids" }} />
       <Tabs.Screen name="journey" options={{ title: "Journey", tabBarIcon: icon("activity"), tabBarButtonTestID: "tab-journey" }} />
-      <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: icon("user"), tabBarButtonTestID: "tab-profile" }} />
     </Tabs>
   );
 }

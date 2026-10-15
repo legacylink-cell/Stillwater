@@ -1,0 +1,244 @@
+import { Feather } from "@react-native-vector-icons/feather";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Modal, ScrollView, Text, View } from "react-native";
+import type { PurchasesPackage } from "react-native-purchases";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Press } from "@/src/components/press";
+import { isTestStore, useSubscription } from "@/src/revenuecat";
+import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+const BENEFITS: [string, string, string][] = [
+  ["mic", "A calm voice reads every meditation", "Close your eyes and simply listen"],
+  ["star", "Kids corner", "Bedtime stories & playful breathing for ages 4–10"],
+  ["edit-3", "Unlimited AI meditations", "Written for your mood, every time"],
+];
+
+function label(pkg: PurchasesPackage) {
+  if (pkg.packageType === "ANNUAL") return "Yearly";
+  if (pkg.packageType === "MONTHLY") return "Monthly";
+  return pkg.product.title || pkg.identifier;
+}
+
+export default function Paywall() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const sub = useSubscription();
+  const pkgs = sub.offerings?.current?.availablePackages ?? [];
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!selectedId && pkgs.length) {
+      setSelectedId((pkgs.find((p) => p.packageType === "ANNUAL") ?? pkgs[0]).identifier);
+    }
+  }, [pkgs, selectedId]);
+
+  const selected = pkgs.find((p) => p.identifier === selectedId) ?? null;
+
+  const doPurchase = async () => {
+    if (!selected) return;
+    setConfirm(false);
+    setMessage(null);
+    try {
+      const info = await sub.purchase(selected);
+      if (info.entitlements.active?.pro) {
+        setMessage({ text: "Welcome to Premium. Enjoy every voice and story." });
+        setTimeout(() => router.back(), 900);
+      }
+    } catch (e: any) {
+      if (e?.userCancelled) return;
+      setMessage({
+        text: e?.message === "identity_not_ready" ? "Your account isn't linked yet. Please wait a moment and try again." : e?.message || "Purchase failed. Please try again.",
+        error: true,
+      });
+    }
+  };
+
+  const onBuy = () => (isTestStore ? setConfirm(true) : doPurchase());
+
+  const onRestore = async () => {
+    setMessage(null);
+    try {
+      const info = await sub.restore();
+      setMessage(
+        info.entitlements.active?.pro
+          ? { text: "Premium restored." }
+          : { text: "No previous purchases found for this account.", error: true },
+      );
+    } catch (e: any) {
+      setMessage({ text: e?.message || "Restore failed.", error: true });
+    }
+  };
+
+  const buyDisabled = !selected || !sub.identityReady || sub.isPurchasing;
+
+  return (
+    <View style={styles.root} testID="paywall-screen">
+      <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
+        <View style={{ width: 44 }} />
+        <Press testID="paywall-close-button" style={styles.iconBtn} onPress={() => router.back()} accessibilityLabel="Close">
+          <Feather name="x" size={22} color={colors.onSurface} />
+        </Press>
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}>
+        <Animated.View entering={FadeInDown.duration(500)}>
+          <View style={styles.badge}>
+            <Feather name="feather" size={14} color={colors.onBrandTertiary} />
+            <Text style={styles.badgeText}>STILLWATER PREMIUM</Text>
+          </View>
+          <Text style={styles.title}>Let a gentle voice guide you, and your little ones.</Text>
+        </Animated.View>
+
+        <View style={styles.benefits}>
+          {BENEFITS.map(([icon, t, s], i) => (
+            <Animated.View key={t} entering={FadeInDown.delay(100 + i * 80).duration(500)} style={styles.benefit}>
+              <View style={styles.benefitIcon}>
+                <Feather name={icon as any} size={18} color={colors.onBrandPrimary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.benefitTitle}>{t}</Text>
+                <Text style={styles.benefitSub}>{s}</Text>
+              </View>
+            </Animated.View>
+          ))}
+        </View>
+
+        {sub.isSubscribed ? (
+          <View style={styles.activeBox} testID="paywall-active-state">
+            <Feather name="check-circle" size={20} color={colors.brandPrimary} />
+            <Text style={styles.activeText}>{"You're Premium. Everything is unlocked."}</Text>
+          </View>
+        ) : sub.offeringsLoading ? (
+          <ActivityIndicator style={{ marginTop: spacing.xl }} color={colors.brandPrimary} />
+        ) : pkgs.length === 0 ? (
+          <Text style={styles.unavailable} testID="paywall-unavailable">
+            Subscription options are unavailable right now. Please try again later.
+          </Text>
+        ) : (
+          <View style={styles.pkgs}>
+            {pkgs.map((p) => {
+              const active = p.identifier === selectedId;
+              const perMonth = p.packageType === "ANNUAL" ? p.product.pricePerMonthString : null;
+              return (
+                <Press
+                  key={p.identifier}
+                  testID={`paywall-package-${p.packageType.toLowerCase()}`}
+                  style={[styles.pkg, active && styles.pkgActive]}
+                  onPress={() => setSelectedId(p.identifier)}
+                >
+                  <Feather name={active ? "check-circle" : "circle"} size={20} color={active ? colors.brandPrimary : colors.muted} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.pkgTitle}>{label(p)}</Text>
+                    {perMonth ? <Text style={styles.pkgSub}>{perMonth} / month</Text> : null}
+                  </View>
+                  <Text style={styles.pkgPrice} testID={`paywall-price-${p.packageType.toLowerCase()}`}>{p.product.priceString}</Text>
+                </Press>
+              );
+            })}
+          </View>
+        )}
+
+        {sub.identityError ? (
+          <Text style={styles.err} testID="paywall-identity-error">Account link failed: {sub.identityError}</Text>
+        ) : null}
+        {message ? (
+          <Text style={[styles.msg, message.error && { color: colors.error }]} testID="paywall-message">{message.text}</Text>
+        ) : null}
+      </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+        {!sub.isSubscribed && pkgs.length > 0 ? (
+          <Press testID="paywall-subscribe-button" style={[styles.primary, buyDisabled && { opacity: 0.45 }]} disabled={buyDisabled} onPress={onBuy}>
+            {sub.isPurchasing ? <ActivityIndicator color={colors.onBrandPrimary} /> : (
+              <Text style={styles.primaryText}>Continue{selected ? ` · ${selected.product.priceString}` : ""}</Text>
+            )}
+          </Press>
+        ) : null}
+        <Press testID="paywall-restore-button" style={styles.secondary} onPress={onRestore} disabled={sub.isRestoring}>
+          {sub.isRestoring ? <ActivityIndicator color={colors.onSurfaceSecondary} /> : <Text style={styles.secondaryText}>Restore purchases</Text>}
+        </Press>
+        <Text style={styles.legal}>
+          {isTestStore ? "Test mode: purchases here are simulated and free. " : ""}Renews automatically. Cancel anytime in your App Store settings.
+        </Text>
+      </View>
+
+      <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => setConfirm(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.sheet} testID="paywall-confirm-modal">
+            <Text style={styles.sheetTitle}>Simulated purchase</Text>
+            <Text style={styles.sheetBody}>
+              This is a test purchase of {selected ? `${label(selected)} (${selected.product.priceString})` : "Premium"}. No real money will be charged.
+            </Text>
+            <Press testID="paywall-confirm-button" style={styles.primary} onPress={doPurchase}>
+              <Text style={styles.primaryText}>Confirm test purchase</Text>
+            </Press>
+            <Press testID="paywall-cancel-button" style={styles.secondary} onPress={() => setConfirm(false)}>
+              <Text style={styles.secondaryText}>Cancel</Text>
+            </Press>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  top: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: spacing.md },
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  badge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    backgroundColor: c.brandTertiary,
+    paddingHorizontal: spacing.md,
+    height: 28,
+    borderRadius: radius.pill,
+  },
+  badgeText: { fontSize: 11, letterSpacing: 1.4, fontWeight: "700", color: c.onBrandTertiary },
+  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 38, color: c.onSurface, marginTop: spacing.lg },
+  benefits: { gap: spacing.lg, marginTop: spacing["2xl"] },
+  benefit: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  benefitIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
+  benefitTitle: { fontSize: 15, fontWeight: "600", color: c.onSurface },
+  benefitSub: { fontSize: 13, color: c.muted, marginTop: 2 },
+  pkgs: { gap: spacing.md, marginTop: spacing["2xl"] },
+  pkg: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: 64,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+  },
+  pkgActive: { borderColor: c.brandPrimary, backgroundColor: c.surfaceTertiary },
+  pkgTitle: { fontSize: 16, fontWeight: "600", color: c.onSurface },
+  pkgSub: { fontSize: 12, color: c.muted, marginTop: 2 },
+  pkgPrice: { fontSize: 16, fontWeight: "600", color: c.onSurface },
+  activeBox: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing["2xl"], padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.surfaceSecondary },
+  activeText: { flex: 1, fontSize: 15, color: c.onSurface },
+  unavailable: { marginTop: spacing["2xl"], color: c.onSurfaceSecondary, textAlign: "center", lineHeight: 22 },
+  err: { color: c.error, marginTop: spacing.lg, fontSize: 13 },
+  msg: { color: c.brandPrimary, marginTop: spacing.lg, fontSize: 14, textAlign: "center" },
+  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, gap: spacing.xs, borderTopWidth: 1, borderTopColor: c.divider },
+  primary: { height: 56, borderRadius: radius.pill, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
+  primaryText: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "600" },
+  secondary: { height: 44, alignItems: "center", justifyContent: "center" },
+  secondaryText: { color: c.onSurfaceSecondary, fontSize: 14, fontWeight: "600" },
+  legal: { fontSize: 11, color: c.muted, textAlign: "center", lineHeight: 16 },
+  backdrop: { flex: 1, backgroundColor: "rgba(20,20,18,0.45)", justifyContent: "flex-end" },
+  sheet: { backgroundColor: c.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.xl, paddingBottom: spacing["2xl"], gap: spacing.md },
+  sheetTitle: { fontFamily: fonts.display, fontSize: 22, color: c.onSurface },
+  sheetBody: { fontSize: 15, color: c.onSurfaceSecondary, lineHeight: 22, marginBottom: spacing.sm },
+}));

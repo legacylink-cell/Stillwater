@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, type Script } from "@/src/api";
 import { getNarrator, prepareNarration, stopNarration } from "@/src/audio";
+import { useSubscription } from "@/src/revenuecat";
 import { Press } from "@/src/components/press";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -21,7 +22,8 @@ export default function Session() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ minutes: string; kind: string; title: string; scriptId?: string; mood?: string }>();
+  const params = useLocalSearchParams<{ minutes: string; kind: string; title: string; scriptId?: string; mood?: string; audience?: string }>();
+  const { isSubscribed, isLoading: subLoading } = useSubscription();
   const baseTotal = Math.max(1, parseInt(params.minutes ?? "5", 10)) * 60;
   const [total, setTotal] = useState(baseTotal);
 
@@ -34,7 +36,7 @@ export default function Session() {
   const [running, setRunning] = useState(false);
   const [spent, setSpent] = useState(0); // seconds elapsed
   const [done, setDone] = useState<null | { secs: number; ok: boolean }>(null);
-  const [voice, setVoice] = useState<"off" | "loading" | "ready" | "error">(params.scriptId ? "loading" : "off");
+  const [voice, setVoice] = useState<"off" | "loading" | "ready" | "error" | "locked">(params.scriptId ? "loading" : "off");
   const [muted, setMuted] = useState(false);
   const anchor = useRef<{ at: number; base: number }>({ at: 0, base: 0 });
   const finished = useRef(false);
@@ -55,13 +57,19 @@ export default function Session() {
     }
   }, [params.scriptId]);
 
+  // Voice narration is a Premium feature.
   useEffect(() => {
+    if (!params.scriptId || subLoading) return;
+    if (!isSubscribed) {
+      setVoice((v) => (v === "off" ? v : "locked"));
+      return;
+    }
     loadVoice();
     return () => {
       voiceReq.current++;
       stopNarration();
     };
-  }, [loadVoice]);
+  }, [loadVoice, isSubscribed, subLoading, params.scriptId]);
 
   // Stretch the session so the narrator always gets to finish.
   useEffect(() => {
@@ -118,6 +126,7 @@ export default function Session() {
           duration_sec: secs,
           mood: params.mood || null,
           script_id: params.scriptId || null,
+          audience: params.audience === "kids" ? "kids" : "adult",
         },
       });
       qc.invalidateQueries({ queryKey: ["stats"] });
@@ -206,7 +215,15 @@ export default function Session() {
 
       {voice !== "off" && voice !== "ready" ? (
         <View style={styles.voiceBar} testID="session-voice-status">
-          {voiceLoading ? (
+          {voice === "locked" ? (
+            <>
+              <Feather name="lock" size={16} color={colors.brandPrimary} />
+              <Text style={styles.voiceText}>Hear it read aloud with Premium</Text>
+              <Press testID="session-voice-unlock-button" onPress={() => router.push("/paywall")} style={styles.voiceAction}>
+                <Text style={styles.voiceActionText}>Unlock</Text>
+              </Press>
+            </>
+          ) : voiceLoading ? (
             <>
               <ActivityIndicator size="small" color={colors.brandPrimary} />
               <Text style={styles.voiceText}>{"Preparing your guide's voice…"}</Text>

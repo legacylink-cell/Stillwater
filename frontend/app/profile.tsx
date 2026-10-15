@@ -1,6 +1,7 @@
 import { Feather } from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,16 +9,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, tzOffset, type Stats } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
-import { usesNativeTabs } from "@/src/navigation";
+import { useSubscription } from "@/src/revenuecat";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function Profile() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { user, signOut } = useAuth();
+  const { isSubscribed } = useSubscription();
   const [busy, setBusy] = useState(false);
-  const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
 
   const rows: [string, string, string][] = [
@@ -28,7 +30,10 @@ export default function Profile() {
 
   return (
     <View style={styles.root} testID="profile-screen">
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}>
+        <Press testID="profile-back-button" style={styles.back} onPress={() => router.back()} accessibilityLabel="Back">
+          <Feather name="arrow-left" size={22} color={colors.onSurface} />
+        </Press>
         <Text style={styles.title}>Profile</Text>
         <View style={styles.idRow}>
           {user?.picture ? (
@@ -52,8 +57,18 @@ export default function Profile() {
             </View>
           ))}
         </View>
+        <Press testID="profile-premium-row" style={styles.premium} onPress={() => router.push("/paywall")}>
+          <Feather name="feather" size={18} color={colors.onBrandPrimary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.premiumTitle}>Stillwater Premium</Text>
+            <Text style={styles.premiumSub} testID="profile-premium-status">
+              {isSubscribed ? "Active · voice & kids unlocked" : "Unlock the voice guide and Kids corner"}
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={20} color={colors.onBrandPrimary} />
+        </Press>
       </ScrollView>
-      <View style={{ paddingHorizontal: spacing.xl, paddingBottom: bottomChrome + spacing.lg }}>
+      <View style={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + spacing.lg }}>
         <Press
           testID="logout-button"
           style={styles.logout}
@@ -77,6 +92,18 @@ export default function Profile() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
+  back: { width: 44, height: 44, justifyContent: "center", marginLeft: -spacing.sm, marginBottom: spacing.sm },
+  premium: {
+    marginTop: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    backgroundColor: c.brandPrimary,
+  },
+  premiumTitle: { fontSize: 15, fontWeight: "600", color: c.onBrandPrimary },
+  premiumSub: { fontSize: 13, color: c.onBrandPrimary, opacity: 0.85, marginTop: 2 },
   title: { fontFamily: fonts.display, fontSize: 30, color: c.onSurface },
   idRow: { flexDirection: "row", alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
   avatar: { width: 64, height: 64, borderRadius: 32 },

@@ -8,9 +8,16 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AuthProvider, useAuth } from "@/src/auth";
 import { ErrorBoundary } from "@/src/components/error-boundary";
 import { queryClient } from "@/src/query-client";
+import { initializeRevenueCat, SubscriptionProvider } from "@/src/revenuecat";
 import { useTheme } from "@/src/theme";
 
 LogBox.ignoreAllLogs(true);
+
+try {
+  initializeRevenueCat();
+} catch (err) {
+  console.warn("RevenueCat unavailable:", err);
+}
 
 function RootNav() {
   const { user, loading } = useAuth();
@@ -28,6 +35,9 @@ function RootNav() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="session" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         <Stack.Screen name="generate" options={{ presentation: "modal" }} />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="paywall" options={{ presentation: "modal" }} />
+        <Stack.Screen name="kids-breathing" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" />
@@ -43,8 +53,10 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <KeyboardProvider>
             <AuthProvider>
-              <StatusBar style="dark" />
-              <RootNav />
+              <SubscriptionProvider>
+                <StatusBar style="dark" />
+                <RootNav />
+              </SubscriptionProvider>
             </AuthProvider>
           </KeyboardProvider>
         </QueryClientProvider>

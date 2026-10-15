@@ -35,6 +35,14 @@ const light = {
   info: "#95A3AD",
   onInfo: "#FFFFFF",
 
+  // Kids corner: soft, warm play accents that still sit in the earthy palette
+  kidsSun: "#E9C27A",
+  onKidsSun: "#2C2A28",
+  kidsSky: "#A9C3CF",
+  onKidsSky: "#2C2A28",
+  kidsBerry: "#E3A59B",
+  onKidsBerry: "#2C2A28",
+
   border: "#E2DCD1",
   borderStrong: "#C8BEB2",
   divider: "#E2DCD1",

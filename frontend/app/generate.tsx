@@ -1,5 +1,5 @@
 import { Feather } from "@react-native-vector-icons/feather";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -8,16 +8,23 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, streamMeditation, type Script } from "@/src/api";
 import { Press } from "@/src/components/press";
+import { useSubscription } from "@/src/revenuecat";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const MOODS = ["Anxious", "Tired", "Restless", "Sad", "Overwhelmed", "Unfocused", "Grateful", "Calm"];
 const DURATIONS = [3, 5, 10, 15];
+const KIDS_MOODS = ["Bedtime", "Worried", "Wiggly", "Big feelings", "Grumpy", "Happy"];
+const KIDS_DURATIONS = [3, 5, 8];
 
 export default function Generate() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { isSubscribed } = useSubscription();
+  const kids = useLocalSearchParams<{ audience?: string }>().audience === "kids";
+  const moods = kids ? KIDS_MOODS : MOODS;
+  const durations = kids ? KIDS_DURATIONS : DURATIONS;
   const [mood, setMood] = useState<string | null>(null);
   const [minutes, setMinutes] = useState(5);
   const [note, setNote] = useState("");
@@ -33,12 +40,13 @@ export default function Generate() {
     setScript(null);
     setBusy(true);
     try {
-      const s = await streamMeditation({ mood: mood.toLowerCase(), duration_min: minutes, note: note.trim() || undefined }, (d) =>
-        setText((t) => t + d),
+      const s = await streamMeditation(
+        { mood: mood.toLowerCase(), duration_min: minutes, note: note.trim() || undefined, audience: kids ? "kids" : "adult" },
+        (d) => setText((t) => t + d),
       );
       setScript(s);
-      // Start recording the narrator's voice right away so it's ready by the time the session opens.
-      api(`/meditations/${s.id}/audio`, { method: "POST" }).catch(() => {});
+      // Premium: start recording the narrator's voice right away so it's ready by the time the session opens.
+      if (isSubscribed) api(`/meditations/${s.id}/audio`, { method: "POST" }).catch(() => {});
     } catch (e: any) {
       setError(e?.message ?? "Something went wrong.");
     } finally {
@@ -50,7 +58,14 @@ export default function Generate() {
     if (!script) return;
     router.replace({
       pathname: "/session",
-      params: { minutes: String(script.duration_min), kind: "ai", title: script.title, scriptId: script.id, mood: mood ?? "" },
+      params: {
+        minutes: String(script.duration_min),
+        kind: "ai",
+        title: script.title,
+        scriptId: script.id,
+        mood: mood ?? "",
+        audience: kids ? "kids" : "adult",
+      },
     });
   };
 
@@ -59,7 +74,7 @@ export default function Generate() {
   return (
     <View style={styles.root} testID="generate-screen">
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
-        <Text style={styles.title}>Write my meditation</Text>
+        <Text style={styles.title}>{kids ? "Make a calm story" : "Write my meditation"}</Text>
         <Press testID="generate-close-button" style={styles.iconBtn} onPress={() => router.back()} accessibilityLabel="Close">
           <Feather name="x" size={22} color={colors.onSurface} />
         </Press>
@@ -71,7 +86,7 @@ export default function Generate() {
           {busy && !text ? (
             <View style={styles.writing} testID="generate-loading">
               <ActivityIndicator color={colors.brandPrimary} />
-              <Text style={styles.muted}>Your guide is writing…</Text>
+              <Text style={styles.muted}>{kids ? "Your storyteller is writing…" : "Your guide is writing…"}</Text>
             </View>
           ) : null}
           <Animated.Text entering={FadeIn} style={styles.stream} testID="generate-stream-text">{text}</Animated.Text>
@@ -79,12 +94,12 @@ export default function Generate() {
         </ScrollView>
       ) : (
         <KeyboardAwareScrollView bottomOffset={96} contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.label, styles.pad]}>How are you feeling?</Text>
+          <Text style={[styles.label, styles.pad]}>{kids ? "How is your little one feeling?" : "How are you feeling?"}</Text>
           <View style={styles.moodGrid}>
-            {MOODS.map((m) => {
+            {moods.map((m) => {
               const active = m === mood;
               return (
-                <Press key={m} testID={`mood-${m.toLowerCase()}`} style={[styles.chip, active && styles.chipActive]} onPress={() => setMood(m)}>
+                <Press key={m} testID={`mood-${m.toLowerCase().replace(/\s+/g, "-")}`} style={[styles.chip, active && styles.chipActive]} onPress={() => setMood(m)}>
                   <Text style={[styles.chipText, active && { color: colors.onSurfaceInverse }]}>{m}</Text>
                 </Press>
               );
@@ -94,7 +109,7 @@ export default function Generate() {
           <Text style={[styles.label, styles.pad, { marginTop: spacing["2xl"] }]}>How long?</Text>
           <View style={styles.chipRowWrap}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-              {DURATIONS.map((d) => {
+              {durations.map((d) => {
                 const active = d === minutes;
                 return (
                   <Press key={d} testID={`duration-${d}`} style={[styles.chip, active && styles.chipActive]} onPress={() => setMinutes(d)}>
@@ -105,13 +120,15 @@ export default function Generate() {
             </ScrollView>
           </View>
 
-          <Text style={[styles.label, styles.pad, { marginTop: spacing.xl }]}>Anything on your mind? (optional)</Text>
+          <Text style={[styles.label, styles.pad, { marginTop: spacing.xl }]}>
+            {kids ? "Child's name or favourite thing (optional)" : "Anything on your mind? (optional)"}
+          </Text>
           <View style={styles.pad}>
             <TextInput
               testID="generate-note-input"
               value={note}
               onChangeText={setNote}
-              placeholder="A big meeting tomorrow, trouble sleeping…"
+              placeholder={kids ? "Maya, loves dolphins and the moon…" : "A big meeting tomorrow, trouble sleeping…"}
               placeholderTextColor={colors.muted}
               style={styles.input}
               multiline
@@ -147,7 +164,7 @@ export default function Generate() {
             {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : (
               <>
                 <Feather name="edit-3" size={18} color={colors.onBrandPrimary} />
-                <Text style={styles.primaryText}>Create meditation</Text>
+                <Text style={styles.primaryText}>{kids ? "Create story" : "Create meditation"}</Text>
               </>
             )}
           </Press>

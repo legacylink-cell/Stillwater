@@ -88,7 +88,14 @@ export default function Journey() {
                 <Feather name={ICON[item.kind]} size={16} color={colors.onBrandTertiary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
+                <View style={styles.rowTitleLine}>
+                  <Text style={[styles.rowTitle, { flexShrink: 1 }]} numberOfLines={1}>{item.title}</Text>
+                  {item.audience === "kids" ? (
+                    <View style={styles.kidsPill} testID={`session-kids-label-${item.id}`}>
+                      <Text style={styles.kidsPillText}>Kids</Text>
+                    </View>
+                  ) : null}
+                </View>
                 <Text style={styles.rowSub}>
                   {format(new Date(item.completed_at), "EEE, MMM d · h:mm a")}
                   {item.mood ? ` · ${item.mood}` : ""}
@@ -126,6 +133,9 @@ const useStyles = makeStyles((c) => ({
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.lg },
   rowIcon: { width: 36, height: 36, borderRadius: radius.pill, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   rowTitle: { fontSize: 15, fontWeight: "600", color: c.onSurface },
+  rowTitleLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  kidsPill: { flexShrink: 0, paddingHorizontal: spacing.sm, height: 20, borderRadius: radius.pill, backgroundColor: c.kidsSun, justifyContent: "center" },
+  kidsPillText: { fontSize: 11, fontWeight: "700", color: c.onKidsSun },
   rowSub: { fontSize: 12, color: c.muted, marginTop: 2 },
   rowMin: { fontSize: 14, color: c.onSurfaceSecondary, fontVariant: ["tabular-nums"] },
   emptyWrap: { alignItems: "center", paddingVertical: spacing.xl, gap: spacing.lg },

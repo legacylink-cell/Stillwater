@@ -66,12 +66,16 @@ class AuthResponse(BaseModel):
     user: User
 
 
+Audience = Literal["adult", "kids"]
+
+
 class SessionCreate(BaseModel):
     kind: Literal["meditation", "breathing", "ai"]
     title: str
     duration_sec: int = Field(ge=1, le=4 * 3600)
     mood: Optional[str] = None
     script_id: Optional[str] = None
+    audience: Audience = "adult"
 
 
 class MeditationSession(BaseModel):
@@ -82,6 +86,7 @@ class MeditationSession(BaseModel):
     duration_sec: int
     mood: Optional[str] = None
     script_id: Optional[str] = None
+    audience: str = "adult"
     completed_at: str
 
 
@@ -97,6 +102,7 @@ class GenerateRequest(BaseModel):
     mood: str = Field(min_length=1, max_length=40)
     duration_min: int = Field(ge=1, le=60)
     note: Optional[str] = Field(default=None, max_length=300)
+    audience: Audience = "adult"
 
 
 class Script(BaseModel):
@@ -106,6 +112,7 @@ class Script(BaseModel):
     duration_min: int
     title: str
     content: str
+    audience: str = "adult"
     created_at: str
 
 
@@ -225,16 +232,33 @@ SYSTEM_PROMPT = (
     "Length: roughly 90 words per minute of requested duration, capped at 700 words."
 )
 
+KIDS_PROMPT = (
+    "You are a gentle, playful storyteller who helps children aged 4 to 10 feel calm. Write a short calming "
+    "story-meditation spoken directly to the child ('you'). Use simple words and short sentences, a friendly animal "
+    "or nature guide, soft imagination, and 2 or 3 easy breathing moments (like 'smell the flower... now blow out "
+    "the candle...'). Nothing scary, sad or exciting. End softly and kindly. Output format: first line is a short "
+    "story title (max 6 words, no quotes, no prefix). Then a blank line. Then short paragraphs. Plain text only, "
+    "no markdown, no headings, no emojis. Use '...' for gentle pauses. "
+    "Length: roughly 80 words per minute of requested duration, capped at 600 words."
+)
+
 
 @api_router.post("/meditations/generate")
 async def generate_script(body: GenerateRequest, request: Request):
     user = await get_current_user(request)
     script_id = uuid.uuid4().hex
-    prompt = f"Mood right now: {body.mood}. Duration: {body.duration_min} minutes."
-    if body.note:
-        prompt += f" What's on my mind: {body.note}"
+    kids = body.audience == "kids"
+    if kids:
+        prompt = f"Story theme / how the child feels: {body.mood}. Duration: {body.duration_min} minutes."
+        if body.note:
+            prompt += f" The child's name or favourite thing (weave it in gently): {body.note}"
+    else:
+        prompt = f"Mood right now: {body.mood}. Duration: {body.duration_min} minutes."
+        if body.note:
+            prompt += f" What's on my mind: {body.note}"
 
-    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"med_{script_id}", system_message=SYSTEM_PROMPT) \
+    chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"med_{script_id}",
+                   system_message=KIDS_PROMPT if kids else SYSTEM_PROMPT) \
         .with_model("anthropic", "claude-sonnet-5-5")
 
     async def event_gen():
@@ -251,7 +275,7 @@ async def generate_script(body: GenerateRequest, request: Request):
             title = lines[0].strip()[:80] or f"{body.mood.title()} meditation"
             content = lines[1].strip() if len(lines) > 1 else full
             doc = Script(id=script_id, user_id=user.user_id, mood=body.mood, duration_min=body.duration_min,
-                         title=title, content=content, created_at=now_utc().isoformat())
+                         title=title, content=content, audience=body.audience, created_at=now_utc().isoformat())
             await db.scripts.insert_one(doc.model_dump())
             yield f"data: {json.dumps({'type': 'done', 'script': doc.model_dump()})}\n\n"
         except Exception as e:  # noqa: BLE001
@@ -279,6 +303,11 @@ TTS_INSTRUCTIONS = (
     "soothing, unhurried tone. Leave long, relaxed pauses at every '...' and between paragraphs. "
     "Never sound energetic or salesy."
 )
+TTS_KIDS_INSTRUCTIONS = (
+    "You are a gentle, warm female storyteller reading a calming story to a young child at bedtime. Speak softly "
+    "and slowly with a light, playful, smiling tone and gentle wonder in your voice. Pause at every '...'. "
+    "Never loud, rushed or overexcited."
+)
 TTS_FALLBACK = ("tts-1", "shimmer")
 tts_locks: dict = {}
 
@@ -304,14 +333,14 @@ def chunk_text(text: str, limit: int = 3000) -> List[str]:
     return chunks
 
 
-async def synthesize(text: str) -> bytes:
+async def synthesize(text: str, instructions: str) -> bytes:
     tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
     out = []
     for chunk in chunk_text(text):
         try:
             audio = await asyncio.wait_for(
                 tts.generate_speech(text=chunk, model=TTS_MODEL, voice=TTS_VOICE,
-                                    instructions=TTS_INSTRUCTIONS, response_format="mp3"), timeout=120)
+                                    instructions=instructions, response_format="mp3"), timeout=120)
         except Exception:  # noqa: BLE001
             logger.exception("primary TTS failed, using fallback")
             audio = await asyncio.wait_for(
@@ -329,10 +358,11 @@ async def script_audio(script_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Not found")
     lock = tts_locks.setdefault(script_id, asyncio.Lock())
     async with lock:
-        doc = await db.scripts.find_one({"id": script_id}, {"_id": 0, "audio_file_id": 1, "title": 1, "content": 1})
+        doc = await db.scripts.find_one({"id": script_id}, {"_id": 0, "audio_file_id": 1, "title": 1, "content": 1, "audience": 1})
         if not doc.get("audio_file_id"):
+            instructions = TTS_KIDS_INSTRUCTIONS if doc.get("audience") == "kids" else TTS_INSTRUCTIONS
             try:
-                audio = await synthesize(clean_for_tts(f"{doc['title']}.\n\n{doc['content']}"))
+                audio = await synthesize(clean_for_tts(f"{doc['title']}.\n\n{doc['content']}"), instructions)
             except Exception:  # noqa: BLE001
                 logger.exception("TTS failed for %s", script_id)
                 raise HTTPException(status_code=502, detail="Voice generation failed")

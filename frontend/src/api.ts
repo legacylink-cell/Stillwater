@@ -41,6 +41,7 @@ export type MedSession = {
   duration_sec: number;
   mood?: string | null;
   script_id?: string | null;
+  audience?: "adult" | "kids";
   completed_at: string;
 };
 export type Stats = {
@@ -55,7 +56,7 @@ export type Script = { id: string; mood: string; duration_min: number; title: st
 export const tzOffset = () => -new Date().getTimezoneOffset();
 
 export async function streamMeditation(
-  body: { mood: string; duration_min: number; note?: string },
+  body: { mood: string; duration_min: number; note?: string; audience?: "adult" | "kids" },
   onDelta: (text: string) => void,
 ): Promise<Script> {
   const res = await expoFetch(`${API_URL}/meditations/generate`, {
