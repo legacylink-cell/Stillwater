@@ -1,0 +1,171 @@
+{
+  "app_name": "ZenBreath App",
+  "personality": "8 Hand-Drawn / Journal LIGHT",
+  "personality_one_liner": "A restorative, earthy, and unhurried space that feels less like software and more like a personal mindfulness journal.",
+  "color": {
+    "surface": "#F9F6F0",
+    "onSurface": "#2C2A28",
+    "surfaceSecondary": "#F2EFEB",
+    "onSurfaceSecondary": "#3E3B39",
+    "surfaceTertiary": "#EAE5DE",
+    "onSurfaceTertiary": "#4F4B49",
+    "surfaceInverse": "#2C2A28",
+    "onSurfaceInverse": "#F9F6F0",
+    "muted": "#8A847F",
+    "brand": "#7D8F7A",
+    "onBrand": "#FFFFFF",
+    "brandPrimary": "#7D8F7A",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#D0A994",
+    "onBrandSecondary": "#2C2A28",
+    "brandTertiary": "#C3C9BC",
+    "onBrandTertiary": "#2C2A28",
+    "success": "#8C9D81",
+    "onSuccess": "#FFFFFF",
+    "warning": "#D6B885",
+    "onWarning": "#2C2A28",
+    "error": "#C9847A",
+    "onError": "#FFFFFF",
+    "info": "#95A3AD",
+    "onInfo": "#FFFFFF",
+    "border": "#E2DCD1",
+    "borderStrong": "#C8BEB2",
+    "divider": "#E2DCD1"
+  },
+  "typography": {
+    "displayFontFamily": "Georgia, serif",
+    "textFontFamily": "System",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Generous, breathable rhythm. Use empty space intentionally to create a calm, unhurried feel.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": 0,
+  "navigation": "bottom_tabs",
+  "icon_set": "Feather",
+  "glassmorphism": {
+    "enabled": false,
+    "do's": [
+      "Keep surfaces solid and tactile, resembling paper or matte cards."
+    ],
+    "dont's": [
+      "Do not use blur or glassmorphism. It breaks the Hand-Drawn/Journal organic aesthetic."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Login",
+      "purpose": "A calm entry point utilizing Google login.",
+      "states": {
+        "loading": "A soft rotating circle in brandPrimary.",
+        "empty": "N/A",
+        "error": "Standard error prompt with a Retry CTA."
+      },
+      "layout": "Earthy parchment textured background (via Image) taking up the full screen. A soft vertical gradient overlays it. Center title in serif. A single Google login button positioned in the lower third (thumb zone), full width minus padding, using surfaceInverse with onSurfaceInverse text."
+    },
+    {
+      "name": "Home",
+      "purpose": "A dashboard combining streaks, a mood-based AI session generator, and quick actions.",
+      "states": {
+        "loading": "Skeleton loaders for cards.",
+        "empty": "N/A",
+        "error": "Error card requesting a refresh."
+      },
+      "layout": "Top Header: Personalized greeting and user avatar. Core Feature: A large hero card for 'AI Mood Meditation' with a calm sage nature background photo. Include a vertical top-to-bottom gradient scrim over the image, placing the card text and CTA button in the bottom 30%. Below the hero card, horizontally scrollable chips or tiles for 'Quick Start' sessions. Streak counter prominently displayed as an organic pill badge in the header or just below it."
+    },
+    {
+      "name": "Meditation Session",
+      "purpose": "A focused, distraction-free timer and player.",
+      "states": {
+        "loading": "Spinner centered on screen.",
+        "empty": "N/A",
+        "error": "Unable to load script, show error with retry."
+      },
+      "layout": "Completely minimal. Timer text takes center stage in a large, unhurried serif font. At the bottom third, a large play/pause toggle (Feather icon inside a pill or circle). The background should be a soft gradient shifting between surface and surfaceSecondary, completely devoid of extra chrome."
+    },
+    {
+      "name": "Breathing Exercise",
+      "purpose": "An interactive breathing animation for guided pacing.",
+      "states": {
+        "loading": "N/A",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "A central animated shape (a delicate outlined circle or orb) driven by react-native-reanimated. It scales smoothly up (Inhale) and down (Exhale). Just above or inside the shape, minimal text indicating the current breath phase. Session duration in the top corner. A single 'End' or 'Pause' button faded out, appearing only on tap."
+    },
+    {
+      "name": "History & Stats",
+      "purpose": "Tracks the user's journey, streaks, and total minutes.",
+      "states": {
+        "loading": "Skeleton rows.",
+        "empty": "Full screen center: Zen stones image, 'Your journey begins here', and a CTA to 'Start a session'.",
+        "error": "Failed to load history, retry button."
+      },
+      "layout": "Top section features large typography calling out 'Current Streak' and 'Total Minutes', styled like journal entries. Below, a vertical list of past sessions. Use subtle dividers instead of heavy card shadows. Ensure generous padding between rows."
+    },
+    {
+      "name": "Profile",
+      "purpose": "Account settings and logout.",
+      "states": {
+        "loading": "Spinner.",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Standard list layout with minimal decoration. Use rounded rows for settings options. 'Logout' button is pinned to the bottom of the screen."
+    }
+  ],
+  "images": {
+    "hero_nature": {
+      "url": "https://images.unsplash.com/photo-1483794344563-d27a8d18014e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxNzV8MHwxfHNlYXJjaHwxfHxjYWxtJTIwc2FnZSUyMGdyZWVuJTIwbmF0dXJlJTIwbWluaW1hbGlzdHxlbnwwfHx8fDE3OTIwOTY0MjR8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Minimalist calm sage green plant for hero background"
+    },
+    "parchment_texture": {
+      "url": "https://images.unsplash.com/photo-1672578830708-e9cbc4490d3c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNTl8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGVhcnRoeSUyMHRleHR1cmUlMjBwYXJjaG1lbnR8ZW58MHx8fHwxNzkyMDk2NDI1fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract earthy parchment texture for backgrounds"
+    },
+    "zen_stones_empty": {
+      "url": "https://images.unsplash.com/photo-1770357012938-aacdb0b7e85f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTV8MHwxfHNlYXJjaHwxfHx6ZW4lMjBzdG9uZXMlMjBtaW5pbWFsaXN0fGVufDB8fHx8MTc5MjA5NjQyNXww&ixlib=rb-4.1.0&q=85",
+      "alt": "Minimalist zen stones for empty states"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Load fonts strictly via standard system names ('Georgia', 'System') or valid TTF URLs through expo-font. Do not use @expo-google-fonts.",
+    "Do NOT use indigo, blue, purple, or generic AI colors. Adhere strictly to the defined warm, earthy palette.",
+    "Implement the 'Breathing Exercise' using `react-native-reanimated`. The central visual cue should scale smoothly synced with the Inhale/Hold/Exhale phases. Avoid heavy controls; fade them out when running.",
+    "For the 'Home' screen hero card containing the nature image, you MUST implement the mandatory gradient-to-dark scrim pattern using `expo-linear-gradient` over the image to guarantee text contrast. Text should be placed in the bottom 30%.",
+    "Avoid glassmorphism. This app uses the 'Hand-Drawn / Journal' personality, meaning surfaces should feel tactile, matte, and solid like paper.",
+    "Use Vector icons (e.g., Feather) for the Google Login button icon rather than raw image files to maintain native UI consistency.",
+    "Haptics: Provide gentle feedback on button presses and timer events (Start/End)."
+  ]
+}

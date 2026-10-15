@@ -1,0 +1,103 @@
+import { Feather } from "@react-native-vector-icons/feather";
+import { useQuery } from "@tanstack/react-query";
+import { Image } from "expo-image";
+import { useState } from "react";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { api, tzOffset, type Stats } from "@/src/api";
+import { useAuth } from "@/src/auth";
+import { Press } from "@/src/components/press";
+import { usesNativeTabs } from "@/src/navigation";
+import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+export default function Profile() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { user, signOut } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const bottomChrome = usesNativeTabs ? insets.bottom : 0;
+  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
+
+  const rows: [string, string, string][] = [
+    ["mail", "Email", user?.email ?? ""],
+    ["award", "Longest streak", `${stats.data?.longest_streak ?? 0} ${stats.data?.longest_streak === 1 ? "day" : "days"}`],
+    ["clock", "Time practiced", `${stats.data?.total_minutes ?? 0} min`],
+  ];
+
+  return (
+    <View style={styles.root} testID="profile-screen">
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}>
+        <Text style={styles.title}>Profile</Text>
+        <View style={styles.idRow}>
+          {user?.picture ? (
+            <Image source={{ uri: user.picture }} style={styles.avatar} testID="profile-avatar" />
+          ) : (
+            <View style={[styles.avatar, styles.avatarFallback]}>
+              <Text style={styles.avatarLetter}>{user?.name?.[0]?.toUpperCase()}</Text>
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name} testID="profile-name">{user?.name}</Text>
+            <Text style={styles.sub}>Practicing with Stillwater</Text>
+          </View>
+        </View>
+        <View style={styles.list}>
+          {rows.map(([icon, label, value], i) => (
+            <View key={label} style={[styles.row, i > 0 && styles.rowBorder]}>
+              <Feather name={icon as any} size={18} color={colors.brandPrimary} />
+              <Text style={styles.rowLabel}>{label}</Text>
+              <Text style={styles.rowValue} numberOfLines={1} testID={`profile-row-${icon}`}>{value}</Text>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+      <View style={{ paddingHorizontal: spacing.xl, paddingBottom: bottomChrome + spacing.lg }}>
+        <Press
+          testID="logout-button"
+          style={styles.logout}
+          disabled={busy}
+          onPress={async () => {
+            setBusy(true);
+            await signOut();
+          }}
+        >
+          {busy ? <ActivityIndicator color={colors.error} /> : (
+            <>
+              <Feather name="log-out" size={18} color={colors.error} />
+              <Text style={styles.logoutText}>Sign out</Text>
+            </>
+          )}
+        </Press>
+      </View>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  title: { fontFamily: fonts.display, fontSize: 30, color: c.onSurface },
+  idRow: { flexDirection: "row", alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
+  avatar: { width: 64, height: 64, borderRadius: 32 },
+  avatarFallback: { backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  avatarLetter: { fontFamily: fonts.display, fontSize: 26, color: c.onBrandTertiary },
+  name: { fontSize: 18, fontWeight: "600", color: c.onSurface },
+  sub: { fontSize: 13, color: c.muted, marginTop: 2 },
+  list: { marginTop: spacing["2xl"], borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 56 },
+  rowBorder: { borderTopWidth: 1, borderTopColor: c.divider },
+  rowLabel: { fontSize: 15, color: c.onSurface },
+  rowValue: { flex: 1, textAlign: "right", fontSize: 14, color: c.muted },
+  logout: {
+    height: 52,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: c.border,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  logoutText: { color: c.error, fontSize: 16, fontWeight: "600" },
+}));

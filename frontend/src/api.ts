@@ -1,0 +1,90 @@
+import { fetch as expoFetch } from "expo/fetch";
+
+export const API_URL = `${process.env.EXPO_PUBLIC_BACKEND_URL}/api`;
+
+let token: string | null = null;
+let onUnauthorized: () => void = () => {};
+
+export function setApiToken(t: string | null) {
+  token = t;
+}
+export function setUnauthorizedHandler(fn: () => void) {
+  onUnauthorized = fn;
+}
+
+function headers() {
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: opts.method ?? "GET",
+    headers: headers(),
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (res.status === 401) {
+    onUnauthorized();
+    throw new Error("Your session has ended. Please sign in again.");
+  }
+  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  return res.json();
+}
+
+export type User = { user_id: string; email: string; name: string; picture?: string | null };
+export type MedSession = {
+  id: string;
+  kind: "meditation" | "breathing" | "ai";
+  title: string;
+  duration_sec: number;
+  mood?: string | null;
+  script_id?: string | null;
+  completed_at: string;
+};
+export type Stats = {
+  current_streak: number;
+  longest_streak: number;
+  total_minutes: number;
+  total_sessions: number;
+  today_done: boolean;
+};
+export type Script = { id: string; mood: string; duration_min: number; title: string; content: string };
+
+export const tzOffset = () => -new Date().getTimezoneOffset();
+
+export async function streamMeditation(
+  body: { mood: string; duration_min: number; note?: string },
+  onDelta: (text: string) => void,
+): Promise<Script> {
+  const res = await expoFetch(`${API_URL}/meditations/generate`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401) {
+    onUnauthorized();
+    throw new Error("Your session has ended. Please sign in again.");
+  }
+  if (!res.ok || !res.body) throw new Error(`Generation failed (${res.status})`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const events = buf.split("\n\n");
+    buf = events.pop() ?? "";
+    for (const ev of events) {
+      const line = ev.split("\n").find((l) => l.startsWith("data: "));
+      if (!line) continue;
+      const msg = JSON.parse(line.slice(6));
+      if (msg.type === "delta") onDelta(msg.text);
+      else if (msg.type === "done") return msg.script as Script;
+      else if (msg.type === "error") throw new Error("The guide couldn't write your meditation. Please try again.");
+    }
+  }
+  throw new Error("Connection closed early. Please try again.");
+}

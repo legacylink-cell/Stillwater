@@ -1,0 +1,137 @@
+import { Feather } from "@react-native-vector-icons/feather";
+import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { Image } from "expo-image";
+import { useRouter } from "expo-router";
+import { ActivityIndicator, FlatList, RefreshControl, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { api, tzOffset, type MedSession, type Stats } from "@/src/api";
+import { Press } from "@/src/components/press";
+import { usesNativeTabs } from "@/src/navigation";
+import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+const STONES =
+  "https://images.unsplash.com/photo-1770357012938-aacdb0b7e85f?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=800";
+const ICON = { meditation: "clock", breathing: "wind", ai: "edit-3" } as const;
+
+export default function Journey() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const bottomChrome = usesNativeTabs ? insets.bottom : 0;
+  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api<MedSession[]>("/sessions") });
+  const refresh = () => {
+    stats.refetch();
+    sessions.refetch();
+  };
+
+  const Header = (
+    <View>
+      <View style={styles.statsRow}>
+        <View style={styles.stat}>
+          <Text style={styles.statNum} testID="journey-current-streak">{stats.data?.current_streak ?? 0}</Text>
+          <Text style={styles.statLabel}>day streak</Text>
+        </View>
+        <View style={styles.vline} />
+        <View style={styles.stat}>
+          <Text style={styles.statNum} testID="journey-total-minutes">{stats.data?.total_minutes ?? 0}</Text>
+          <Text style={styles.statLabel}>minutes</Text>
+        </View>
+        <View style={styles.vline} />
+        <View style={styles.stat}>
+          <Text style={styles.statNum} testID="journey-total-sessions">{stats.data?.total_sessions ?? 0}</Text>
+          <Text style={styles.statLabel}>sessions</Text>
+        </View>
+      </View>
+      <Text style={styles.best} testID="journey-longest-streak">Longest streak · {stats.data?.longest_streak ?? 0} {stats.data?.longest_streak === 1 ? "day" : "days"}</Text>
+      <Text style={styles.section}>Past sessions</Text>
+    </View>
+  );
+
+  return (
+    <View style={styles.root} testID="journey-screen">
+      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+        <Text style={styles.title}>Your journey</Text>
+      </View>
+      {sessions.isLoading ? (
+        <View style={styles.center}><ActivityIndicator color={colors.brandPrimary} /></View>
+      ) : sessions.isError ? (
+        <View style={styles.center}>
+          <Text style={styles.empty}>{"Couldn't load your history."}</Text>
+          <Press testID="journey-retry-button" style={styles.btn} onPress={refresh}>
+            <Text style={styles.btnText}>Try again</Text>
+          </Press>
+        </View>
+      ) : (
+        <FlatList
+          data={sessions.data}
+          keyExtractor={(s) => s.id}
+          ListHeaderComponent={Header}
+          contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: bottomChrome + spacing.xl, flexGrow: 1 }}
+          refreshControl={<RefreshControl refreshing={sessions.isRefetching} onRefresh={refresh} tintColor={colors.brandPrimary} />}
+          ItemSeparatorComponent={() => <View style={styles.divider} />}
+          ListEmptyComponent={
+            <View style={styles.emptyWrap} testID="journey-empty-state">
+              <Image source={{ uri: STONES }} style={styles.stones} contentFit="cover" />
+              <Text style={styles.emptyTitle}>Your journey begins here</Text>
+              <Press testID="journey-start-session-button" style={styles.btn} onPress={() => router.push("/")}>
+                <Text style={styles.btnText}>Start a session</Text>
+              </Press>
+            </View>
+          }
+          renderItem={({ item }) => (
+            <View style={styles.row} testID={`session-row-${item.id}`}>
+              <View style={styles.rowIcon}>
+                <Feather name={ICON[item.kind]} size={16} color={colors.onBrandTertiary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
+                <Text style={styles.rowSub}>
+                  {format(new Date(item.completed_at), "EEE, MMM d · h:mm a")}
+                  {item.mood ? ` · ${item.mood}` : ""}
+                </Text>
+              </View>
+              <Text style={styles.rowMin}>{Math.max(1, Math.round(item.duration_sec / 60))} min</Text>
+            </View>
+          )}
+        />
+      )}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  header: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md, backgroundColor: c.surface },
+  title: { fontFamily: fonts.display, fontSize: 30, color: c.onSurface },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.lg },
+  statsRow: {
+    flexDirection: "row",
+    paddingVertical: spacing.xl,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: c.divider,
+    marginTop: spacing.sm,
+  },
+  stat: { flex: 1, alignItems: "center" },
+  vline: { width: 1, backgroundColor: c.divider },
+  statNum: { fontFamily: fonts.display, fontSize: 36, color: c.onSurface },
+  statLabel: { fontSize: 13, color: c.muted, marginTop: spacing.xs },
+  best: { fontSize: 13, color: c.muted, marginTop: spacing.md, textAlign: "center" },
+  section: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface, marginTop: spacing["2xl"], marginBottom: spacing.sm },
+  divider: { height: 1, backgroundColor: c.divider },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.lg },
+  rowIcon: { width: 36, height: 36, borderRadius: radius.pill, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
+  rowTitle: { fontSize: 15, fontWeight: "600", color: c.onSurface },
+  rowSub: { fontSize: 12, color: c.muted, marginTop: 2 },
+  rowMin: { fontSize: 14, color: c.onSurfaceSecondary, fontVariant: ["tabular-nums"] },
+  emptyWrap: { alignItems: "center", paddingVertical: spacing.xl, gap: spacing.lg },
+  stones: { width: 180, height: 180, borderRadius: radius.lg },
+  emptyTitle: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface },
+  empty: { color: c.onSurfaceSecondary },
+  btn: { height: 48, paddingHorizontal: spacing.xl, borderRadius: radius.pill, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
+  btnText: { color: c.onBrandPrimary, fontWeight: "600", fontSize: 15 },
+}));

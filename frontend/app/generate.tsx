@@ -1,0 +1,208 @@
+import { Feather } from "@react-native-vector-icons/feather";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import Animated, { FadeIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { streamMeditation, type Script } from "@/src/api";
+import { Press } from "@/src/components/press";
+import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+const MOODS = ["Anxious", "Tired", "Restless", "Sad", "Overwhelmed", "Unfocused", "Grateful", "Calm"];
+const DURATIONS = [3, 5, 10, 15];
+
+export default function Generate() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [mood, setMood] = useState<string | null>(null);
+  const [minutes, setMinutes] = useState(5);
+  const [note, setNote] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [script, setScript] = useState<Script | null>(null);
+
+  const generate = async () => {
+    if (!mood) return;
+    setError(null);
+    setText("");
+    setScript(null);
+    setBusy(true);
+    try {
+      const s = await streamMeditation({ mood: mood.toLowerCase(), duration_min: minutes, note: note.trim() || undefined }, (d) =>
+        setText((t) => t + d),
+      );
+      setScript(s);
+    } catch (e: any) {
+      setError(e?.message ?? "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const begin = () => {
+    if (!script) return;
+    router.replace({
+      pathname: "/session",
+      params: { minutes: String(script.duration_min), kind: "ai", title: script.title, scriptId: script.id, mood: mood ?? "" },
+    });
+  };
+
+  const showResult = busy || !!text;
+
+  return (
+    <View style={styles.root} testID="generate-screen">
+      <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
+        <Text style={styles.title}>Write my meditation</Text>
+        <Press testID="generate-close-button" style={styles.iconBtn} onPress={() => router.back()} accessibilityLabel="Close">
+          <Feather name="x" size={22} color={colors.onSurface} />
+        </Press>
+      </View>
+
+      {showResult ? (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.xl }}>
+          <Text style={styles.label}>{mood} · {minutes} min</Text>
+          {busy && !text ? (
+            <View style={styles.writing} testID="generate-loading">
+              <ActivityIndicator color={colors.brandPrimary} />
+              <Text style={styles.muted}>Your guide is writing…</Text>
+            </View>
+          ) : null}
+          <Animated.Text entering={FadeIn} style={styles.stream} testID="generate-stream-text">{text}</Animated.Text>
+          {error ? <Text style={styles.err} testID="generate-error">{error}</Text> : null}
+        </ScrollView>
+      ) : (
+        <KeyboardAwareScrollView bottomOffset={96} contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
+          <Text style={[styles.label, styles.pad]}>How are you feeling?</Text>
+          <View style={styles.moodGrid}>
+            {MOODS.map((m) => {
+              const active = m === mood;
+              return (
+                <Press key={m} testID={`mood-${m.toLowerCase()}`} style={[styles.chip, active && styles.chipActive]} onPress={() => setMood(m)}>
+                  <Text style={[styles.chipText, active && { color: colors.onSurfaceInverse }]}>{m}</Text>
+                </Press>
+              );
+            })}
+          </View>
+
+          <Text style={[styles.label, styles.pad, { marginTop: spacing["2xl"] }]}>How long?</Text>
+          <View style={styles.chipRowWrap}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              {DURATIONS.map((d) => {
+                const active = d === minutes;
+                return (
+                  <Press key={d} testID={`duration-${d}`} style={[styles.chip, active && styles.chipActive]} onPress={() => setMinutes(d)}>
+                    <Text style={[styles.chipText, active && { color: colors.onSurfaceInverse }]}>{d} min</Text>
+                  </Press>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          <Text style={[styles.label, styles.pad, { marginTop: spacing.xl }]}>Anything on your mind? (optional)</Text>
+          <View style={styles.pad}>
+            <TextInput
+              testID="generate-note-input"
+              value={note}
+              onChangeText={setNote}
+              placeholder="A big meeting tomorrow, trouble sleeping…"
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              multiline
+              maxLength={300}
+            />
+          </View>
+          {error ? <Text style={[styles.err, styles.pad]} testID="generate-error">{error}</Text> : null}
+        </KeyboardAwareScrollView>
+      )}
+
+      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
+        {script ? (
+          <View style={{ gap: spacing.sm }}>
+            <Press testID="generate-begin-session-button" style={styles.primary} onPress={begin}>
+              <Feather name="play" size={18} color={colors.onBrandPrimary} />
+              <Text style={styles.primaryText}>Begin session</Text>
+            </Press>
+            <Press testID="generate-again-button" style={styles.secondary} onPress={() => { setText(""); setScript(null); }}>
+              <Text style={styles.secondaryText}>Change mood</Text>
+            </Press>
+          </View>
+        ) : error && showResult ? (
+          <Press testID="generate-retry-button" style={styles.primary} onPress={generate}>
+            <Text style={styles.primaryText}>Try again</Text>
+          </Press>
+        ) : (
+          <Press
+            testID="generate-submit-button"
+            style={[styles.primary, (!mood || busy) && { opacity: 0.45 }]}
+            disabled={!mood || busy}
+            onPress={generate}
+          >
+            {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : (
+              <>
+                <Feather name="edit-3" size={18} color={colors.onBrandPrimary} />
+                <Text style={styles.primaryText}>Create meditation</Text>
+              </>
+            )}
+          </Press>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  pad: { paddingHorizontal: spacing.xl },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: spacing.xl, paddingRight: spacing.md, paddingBottom: spacing.md },
+  title: { fontFamily: fonts.display, fontSize: 26, color: c.onSurface },
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  label: { fontSize: 14, fontWeight: "600", color: c.onSurfaceSecondary, marginTop: spacing.md, marginBottom: spacing.md },
+  moodGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, paddingHorizontal: spacing.xl },
+  chipRowWrap: { height: 56, justifyContent: "center" },
+  chipRow: { paddingHorizontal: spacing.xl, gap: spacing.sm, alignItems: "center" },
+  chip: {
+    flexShrink: 0,
+    height: 40,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+    justifyContent: "center",
+  },
+  chipActive: { backgroundColor: c.surfaceInverse, borderColor: c.surfaceInverse },
+  chipText: { fontSize: 14, fontWeight: "600", color: c.onSurfaceSecondary },
+  input: {
+    minHeight: 96,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceTertiary,
+    padding: spacing.lg,
+    fontSize: 15,
+    color: c.onSurfaceTertiary,
+    textAlignVertical: "top",
+  },
+  writing: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.lg },
+  muted: { color: c.muted },
+  stream: { fontFamily: fonts.display, fontSize: 18, lineHeight: 30, color: c.onSurfaceSecondary, marginTop: spacing.sm },
+  err: { color: c.error, marginTop: spacing.lg, fontSize: 14 },
+  footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: c.divider, backgroundColor: c.surface },
+  primary: {
+    height: 56,
+    borderRadius: radius.pill,
+    backgroundColor: c.brandPrimary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  primaryText: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "600" },
+  secondary: { height: 44, alignItems: "center", justifyContent: "center" },
+  secondaryText: { color: c.onSurfaceSecondary, fontSize: 14, fontWeight: "600" },
+}));

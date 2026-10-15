@@ -1,0 +1,186 @@
+import { Feather } from "@react-native-vector-icons/feather";
+import { useQuery } from "@tanstack/react-query";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { api, tzOffset, type Stats } from "@/src/api";
+import { useAuth } from "@/src/auth";
+import { Press } from "@/src/components/press";
+import { usesNativeTabs } from "@/src/navigation";
+import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+const HERO =
+  "https://images.unsplash.com/photo-1483794344563-d27a8d18014e?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=1200";
+const QUICK = [3, 5, 10, 15, 20];
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+export default function Home() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { user } = useAuth();
+  const bottomChrome = usesNativeTabs ? insets.bottom : 0;
+  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
+  const first = user?.name?.split(" ")[0] ?? "friend";
+
+  return (
+    <View style={styles.root} testID="home-screen">
+      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.greet}>{greeting()},</Text>
+          <Text style={styles.name} numberOfLines={1} testID="home-user-name">{first}</Text>
+        </View>
+        <View style={styles.streak} testID="home-streak-badge">
+          <Feather name="sunrise" size={16} color={colors.onBrandTertiary} />
+          <Text style={styles.streakText}>{stats.data?.current_streak ?? 0} day streak</Text>
+        </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomChrome + spacing.xl }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={stats.isRefetching} onRefresh={stats.refetch} tintColor={colors.brandPrimary} />}
+      >
+        <Animated.View entering={FadeInDown.duration(500)} style={styles.pad}>
+          <Press testID="ai-meditation-card" style={styles.hero} onPress={() => router.push("/generate")}>
+            <Image source={{ uri: HERO }} style={styles.fill} contentFit="cover" transition={300} />
+            <LinearGradient colors={["transparent", "rgba(20,20,18,0.78)"]} locations={[0.3, 1]} style={styles.fill} />
+            <View style={styles.heroBody}>
+              <Text style={styles.heroEyebrow}>WRITTEN FOR YOU</Text>
+              <Text style={styles.heroTitle}>How are you feeling right now?</Text>
+              <View style={styles.heroCta}>
+                <Feather name="edit-3" size={16} color={colors.onSurface} />
+                <Text style={styles.heroCtaText}>Create my meditation</Text>
+              </View>
+            </View>
+          </Press>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(120).duration(500)}>
+          <Text style={[styles.section, styles.pad]}>Quick sit</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickRow}>
+            {QUICK.map((m) => (
+              <Press
+                key={m}
+                testID={`quick-start-${m}`}
+                style={styles.quick}
+                onPress={() => router.push({ pathname: "/session", params: { minutes: String(m), kind: "meditation", title: `${m} minute sit` } })}
+              >
+                <Text style={styles.quickNum}>{m}</Text>
+                <Text style={styles.quickUnit}>min</Text>
+              </Press>
+            ))}
+          </ScrollView>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(220).duration(500)} style={styles.pad}>
+          <Press testID="home-breathe-card" style={styles.card} onPress={() => router.push("/breathe")}>
+            <View style={[styles.cardIcon, { backgroundColor: colors.brandSecondary }]}>
+              <Feather name="wind" size={20} color={colors.onBrandSecondary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>Breathe</Text>
+              <Text style={styles.cardSub}>Box, 4-7-8, or a simple slow rhythm</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={colors.muted} />
+          </Press>
+
+          <View style={styles.today} testID="home-today-status">
+            <Feather name={stats.data?.today_done ? "check-circle" : "circle"} size={18} color={colors.brandPrimary} />
+            <Text style={styles.todayText}>
+              {stats.data?.today_done
+                ? "You've practiced today. Beautiful."
+                : "A few quiet minutes today keeps your streak alive."}
+            </Text>
+          </View>
+          {stats.isError ? (
+            <Text style={styles.err} testID="home-stats-error">{"Couldn't load your progress. Pull to refresh."}</Text>
+          ) : null}
+        </Animated.View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  pad: { paddingHorizontal: spacing.xl },
+  fill: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.lg,
+    gap: spacing.md,
+    backgroundColor: c.surface,
+  },
+  greet: { fontSize: 15, color: c.muted },
+  name: { fontFamily: fonts.display, fontSize: 30, color: c.onSurface },
+  streak: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    backgroundColor: c.brandTertiary,
+    paddingHorizontal: spacing.md,
+    height: 36,
+    borderRadius: radius.pill,
+  },
+  streakText: { fontSize: 13, fontWeight: "600", color: c.onBrandTertiary },
+  hero: { height: 300, borderRadius: radius.lg, overflow: "hidden", backgroundColor: c.surfaceTertiary },
+  heroBody: { position: "absolute", left: spacing.xl, right: spacing.xl, bottom: spacing.xl, gap: spacing.sm },
+  heroEyebrow: { color: "#F9F6F0", fontSize: 11, letterSpacing: 1.6, fontWeight: "600", opacity: 0.85 },
+  heroTitle: { color: "#F9F6F0", fontFamily: fonts.display, fontSize: 26, lineHeight: 32 },
+  heroCta: {
+    marginTop: spacing.sm,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: c.surface,
+    paddingHorizontal: spacing.lg,
+    height: 44,
+    borderRadius: radius.pill,
+  },
+  heroCtaText: { color: c.onSurface, fontWeight: "600", fontSize: 15 },
+  section: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface, marginTop: spacing["2xl"], marginBottom: spacing.md },
+  quickRow: { paddingHorizontal: spacing.xl, gap: spacing.md },
+  quick: {
+    flexShrink: 0,
+    width: 76,
+    height: 88,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickNum: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface },
+  quickUnit: { fontSize: 12, color: c.muted },
+  card: {
+    marginTop: spacing["2xl"],
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+  },
+  cardIcon: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  cardTitle: { fontSize: 16, fontWeight: "600", color: c.onSurface },
+  cardSub: { fontSize: 13, color: c.muted, marginTop: 2 },
+  today: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.xl },
+  todayText: { flex: 1, fontSize: 14, color: c.onSurfaceSecondary, lineHeight: 20 },
+  err: { color: c.error, marginTop: spacing.md, fontSize: 13 },
+}));
