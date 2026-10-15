@@ -1,0 +1,26 @@
+{
+  "summary": "Expo QR / bundler-side verification for Stillwater (SDK 57). All 4 checks requested by main agent PASS. Metro serves a valid iOS manifest with runtimeVersion exposdk:57.0.0 and a launchAsset URL that resolves to the preview host and returns the bundle 200. iOS and Android dev bundles both return 200 (~11MB) with a well-formed Metro header and no bundling errors in /var/log/supervisor/expo.*.log. The public preview URL (EXPO_PACKAGER_PROXY_URL) also returns the manifest 200 with the correct expo-platform: ios header, and additionally proxies the launchAsset bundle 200. Web sanity: login screen (Stillwater) renders cleanly at 390x844 with testID login-screen and 'Continue with Google' button visible. Conclusion: nothing on the app/bundler side prevents Expo Go from loading after a QR scan; the user's 'barcode is not scanning' is most likely a client/network issue (Expo Go version compatibility with SDK 57, iOS camera permission for the scanner, or the phone not having outbound HTTPS to *.preview.emergentagent.com). One non-blocking stderr noise from Expo CLI: 'An unknown error occurred while installing React Native DevTools... Running as root without --no-sandbox is not supported' — this only affects the Chromium devtools install in container, not Metro/manifest/bundle serving.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_2.json"],
+  "action_items": [
+    "No code changes needed on the app/bundler side. All manifest + bundle endpoints are healthy.",
+    "Advise the user: (1) ensure Expo Go on their iPhone supports SDK 57 (Expo Go 2.33+ / latest from App Store); SDK 57 was recently released and older Expo Go builds will refuse the manifest. (2) Confirm iPhone has Camera permission granted to Expo Go for QR scanning. (3) Confirm the phone's network can reach https://app-store-journey-1.preview.emergentagent.com and https://0673b0b1-9031-4251-bcaa-57183dea9daa.preview.emergentagent.com (the launchAsset host embedded in the manifest). (4) As a fallback, in Expo Go tap 'Enter URL manually' and paste exp://app-store-journey-1.preview.emergentagent.com (or the https URL) to bypass the camera scanner.",
+    "Optional (non-blocking): run `npx expo install --check` to pick up expo 57.0.29 -> 57.0.30 patch update per CLI notice."
+  ],
+  "critical_code_review_comments": [
+    "The manifest launchAsset.url points to host 0673b0b1-9031-4251-bcaa-57183dea9daa.preview.emergentagent.com instead of the EXPO_PACKAGER_PROXY_URL host (app-store-journey-1.preview.emergentagent.com). Both resolve 200 from this environment, but if the user's phone can only reach the vanity host, Expo Go will fetch the manifest fine then fail to download the JS bundle. If reports of QR scans completing but the app being stuck on splash arise, verify EXPO_PACKAGER_PROXY_URL is actually used by Metro for the launchAsset host (likely controlled upstream, not by the app code)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "100% (4/4 QR/bundler checks)"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "iteration_1 already covered full app feature tests and passed. This iteration specifically verified Expo QR/bundler plumbing: /api is not involved. Commands used: curl -H 'expo-platform: ios' -H 'Accept: application/expo+json' http://localhost:3000/ and the equivalent against https://app-store-journey-1.preview.emergentagent.com/ both returned 200 with runtimeVersion exposdk:57.0.0. iOS/Android bundles at /node_modules/expo-router/entry.bundle?platform=... returned 200 (~11MB) with valid __BUNDLE_START_TIME__ header. Playwright sanity at 390x844 confirmed login-screen testID renders.",
+  "rca_of_issue": "User-reported 'barcode is not scanning' is NOT caused by the Expo project. The dev server, manifest, and both platform bundles are healthy and reachable through the public preview URL. Most likely causes on the user side: (a) Expo Go app on the iPhone is older than the build that supports SDK 57 (SDK 57 requires a recent Expo Go) — scanning the QR will show an error like 'This project requires a newer version of Expo Go'; (b) iOS has not granted Camera permission to Expo Go, so the scanner view opens but never detects the QR; (c) the phone is on a network that blocks or cannot resolve *.preview.emergentagent.com. Mitigation: update Expo Go from the App Store, enable Camera permission for Expo Go in iOS Settings, and/or use the 'Enter URL manually' option in Expo Go with https://app-store-journey-1.preview.emergentagent.com."
+}
