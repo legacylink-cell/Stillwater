@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 7 (soft shimmer TTS v2 + ambient-under-voice volumes) is GREEN end-to-end. Backend: new /app/backend/tests/test_tts_v2.py (26 tests, 100% pass in 27.7s) covers: (a) split_phrases() unit — splits on '...' and unicode …, splits on \\n paragraph breaks, merges fragments < 30 chars, always ends with punctuation, strips empty bits, PAUSE_PHRASE (1.8s) between phrases and PAUSE_PARAGRAPH (3.2s) at paragraph ends; (b) NEW adult script via /api/meditations/generate SSE → POST /api/meditations/{id}/audio returns {url}, scripts.audio_version==2, GET /api/audio/{id}.mp3 → 200 audio/mpeg with ID3/0xFFFx header and encoded duration (from 64 kbps CBR size calc) >= raw_reading_words/3 + 0.5·(1.0 lead-in + Σpauses) AND > 20s for a 1-min script; (c) second POST on the same adult script returns < 5s and audio_file_id is unchanged (cached path); (d) NEW kids script path: same flow with audience='kids', audio_version=2; (e) legacy re-record: directly seeded a scripts doc owned by user_test0001 with a GridFS file but WITHOUT audio_version → POST audio switches audio_version to 2, new audio_file_id differs from old, and the previous GridFS blob is physically deleted from audio.files. Regression test_tts.py (4/4) still passes. Frontend (390x844): instrumented HTMLMediaElement via add_init_script and navigated directly to /session?...&scriptId=6a3d17ec01504b9683c56d76421cc9b4&ambient=rain while authed as user_test0001; session-mute-button appeared (voice loaded), all 4 ambient chips rendered, play/pause worked. Observed audio elements: narrator src=/api/audio/6a3d17ec01504b9683c56d76421cc9b4.mp3 volume=1.0 duration=112.464s (matches main-agent note of ~112s); ambient src=.../rain.mp3 loop=true volume=0.066 — EXACTLY AMBIENT_UNDER_VOICE(0.12) × SOUND_GAIN.rain(0.55). After tapping session-mute-button, ambient rose to 0.1925 = AMBIENT_ALONE(0.35) × 0.55 and narrator.muted=true. After switching to ambient-lullaby (unmuted again), lullaby volume=0.12 = AMBIENT_UNDER_VOICE × SOUND_GAIN.lullaby(1.0) and old rain element src cleared. No console errors, no red screen; the only minor warning observed was 'GO_BACK not handled' on session-close-button when the page is opened via direct navigation (no prior history) — not a product bug.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_7.json",
+    "/app/backend/tests/test_tts_v2.py",
+    "/app/backend/tests/test_tts.py",
+    "/app/test_reports/pytest/tts_v2_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py:357 split_phrases merges fragments < 30 chars with ', ' separator — intentional to keep spoken phrases long enough; our unit tests pin this (test_merges_short_fragments).",
+    "server.py:389 synthesize uses asyncio.Semaphore(5) for TTS concurrency per script and asyncio.gather over phrases — bounded fan-out, good.",
+    "server.py:414 /audio endpoint is protected by per-script asyncio.Lock (tts_locks) so concurrent requests on an uncached script don't double-record.",
+    "server.py:432-437 Legacy audio_file_id is deleted AFTER the new file is successfully uploaded; verified by test_04_old_gridfs_file_is_deleted. Nice ordering — no risk of orphaned pointers if TTS fails mid-flight.",
+    "audio.ts:56 applyVolume multiplies ambientLevel by per-sound SOUND_GAIN; verified live that rain=0.066 / lullaby=0.12 / 0.1925 with mute match the formulas exactly.",
+    "session.tsx:79-81 useEffect([voice, muted]) switches the ambient to AMBIENT_UNDER_VOICE whenever the narrator is active and unmuted, else AMBIENT_ALONE — exact behaviour the user requested."
+  ],
+  "updated_files": ["/app/backend/tests/test_tts_v2.py"],
+  "success_rate": {"backend": "100% (26/26 TTS v2 tests + 4/4 regression)", "frontend": "100% (voice loaded, exact ambient volumes under voice / mute / sound switch verified)"},
+  "seed_data_creation": "test_tts_v2.py creates up to 3 scripts (new adult, new kids, legacy w/ pre-existing GridFS file) owned by user_test0001 and cleans them up (plus their GridFS blobs) in teardown_module.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run TTS v2 tests serially (STATE sharing across classes within test_tts_v2.py): `cd /app/backend && python -m pytest tests/test_tts_v2.py -v -n 0 -o addopts=`. To observe audio volumes on web, use page.add_init_script to patch document.createElement('audio') + window.Audio BEFORE the session page loads; expo-audio uses HTMLMediaElement under the hood on web and querySelectorAll('audio') returns [] because elements are kept off-DOM. Narrator src pattern: /api/audio/{id}.mp3. Ambient src pattern: /assets/?unstable_path=...sounds/{rain|ocean|lullaby}.mp3 with loop=true. Expected volumes with rain: under voice 0.12*0.55=0.066; alone 0.35*0.55=0.1925. Lullaby gain=1.0 so under voice=0.12.",
+  "rca_of_issue": "n/a — all requested fixes verified. The user-reported voice issue is addressed on the backend (gpt-4o-mini-tts voice 'shimmer' with whisper-style TTS_INSTRUCTIONS, 1s lead-in + 1.8s/3.2s stitched silences, TTS_VERSION=2 invalidates old caches and deletes old GridFS blobs) and on the frontend (per-sound SOUND_GAIN × AMBIENT_UNDER_VOICE 0.12 while narrator is audible, verified live to be 0.066 for rain while narrator stays at 1.0). The voice tonality itself (how whispery / soft it sounds) can only be judged by a human listener and was not part of this automated run — main agent should spot-check one of the newly-recorded MP3s if needed."
+}

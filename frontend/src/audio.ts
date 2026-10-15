@@ -18,6 +18,7 @@ export async function prepareNarration(uri: string) {
   p.pause();
   p.replace({ uri });
   p.muted = false;
+  p.volume = 1;
   return p;
 }
 
@@ -44,6 +45,22 @@ export const AMBIENTS: { id: Ambient; label: string; icon: string }[] = [
 
 let ambientPlayer: AudioPlayer | null = null;
 let ambientKind: Ambient = "off";
+let ambientLevel = 0.3;
+
+// Per-sound balance (rain is broadband noise, so it reads loudest).
+const SOUND_GAIN: Record<Exclude<Ambient, "off">, number> = { rain: 0.55, ocean: 0.8, lullaby: 1 };
+// Under a speaking voice the soundscape sits far back; on its own it can be a bit fuller.
+export const AMBIENT_UNDER_VOICE = 0.12;
+export const AMBIENT_ALONE = 0.35;
+
+function applyVolume() {
+  if (ambientPlayer && ambientKind !== "off") ambientPlayer.volume = ambientLevel * SOUND_GAIN[ambientKind];
+}
+
+export function setAmbientLevel(level: number) {
+  ambientLevel = level;
+  applyVolume();
+}
 
 export async function setAmbient(kind: Ambient, play: boolean) {
   if (!ambientPlayer) ambientPlayer = createAudioPlayer(null);
@@ -56,7 +73,7 @@ export async function setAmbient(kind: Ambient, play: boolean) {
   await ensureAudioMode();
   ambientPlayer.replace(SOUNDS[kind]);
   ambientPlayer.loop = true;
-  ambientPlayer.volume = 0.4;
+  applyVolume();
   if (play) ambientPlayer.play();
 }
 

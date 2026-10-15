@@ -10,8 +10,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, type Script } from "@/src/api";
 import {
+  AMBIENT_ALONE,
+  AMBIENT_UNDER_VOICE,
   AMBIENTS,
   type Ambient,
+  setAmbientLevel,
   getNarrator,
   pauseAmbient,
   playAmbient,
@@ -71,6 +74,11 @@ export default function Session() {
     return () => stopAmbient();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the soundscape well beneath the narrator whenever she's speaking.
+  useEffect(() => {
+    setAmbientLevel(voice !== "off" && voice !== "locked" && voice !== "error" && !muted ? AMBIENT_UNDER_VOICE : AMBIENT_ALONE);
+  }, [voice, muted]);
 
   const chooseAmbient = (k: Ambient) => {
     setAmbientState(k);

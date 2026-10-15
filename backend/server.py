@@ -2,6 +2,7 @@ from fastapi import FastAPI, APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 import asyncio
 import re
+import lameenc
 from bson import ObjectId
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -233,7 +234,8 @@ SYSTEM_PROMPT = (
     "You are a warm, grounded meditation guide. Write a guided meditation script the listener reads slowly "
     "while a timer runs. Output format: first line is a short evocative title (max 6 words, no quotes, no prefix). "
     "Then a blank line. Then the script in short calm paragraphs (2-3 sentences each). Use plain text only, "
-    "no markdown, no headings, no bullet points, no emojis. Include breath cues and gentle pauses written as '...'. "
+    "no markdown, no headings, no bullet points, no emojis. Write in short, simple, spoken phrases (not literary "
+    "prose), separated by '...' wherever the listener should pause and breathe. Include gentle breath cues. "
     "Length: roughly 90 words per minute of requested duration, capped at 700 words."
 )
 
@@ -326,18 +328,23 @@ async def get_script(script_id: str, request: Request):
 
 # ---------- Voice narration (OpenAI TTS) ----------
 TTS_MODEL = "gpt-4o-mini-tts"
-TTS_VOICE = "coral"
+TTS_VOICE = "shimmer"
+TTS_VERSION = 2  # bump to re-record cached narrations with new voice settings
+TTS_SR = 24000  # OpenAI "pcm" output: 24 kHz, 16-bit, mono
 TTS_INSTRUCTIONS = (
-    "You are a gentle female meditation guide. Speak slowly, softly and warmly, with a calm, "
-    "soothing, unhurried tone. Leave long, relaxed pauses at every '...' and between paragraphs. "
-    "Never sound energetic or salesy."
+    "Voice: a soft, breathy, intimate female voice, close to a gentle whisper, as if guiding someone lying down "
+    "with their eyes closed. Pace: very slow and unhurried, lingering on each word, letting every phrase trail off "
+    "gently. Tone: deeply calm, warm, nurturing and soothing. Slightly lower pitch, softened consonants, relaxed "
+    "breathing between words. Do NOT sound like you are reading aloud, narrating or presenting; no upbeat "
+    "intonation, no emphasis, no energy."
 )
 TTS_KIDS_INSTRUCTIONS = (
-    "You are a gentle, warm female storyteller reading a calming story to a young child at bedtime. Speak softly "
-    "and slowly with a light, playful, smiling tone and gentle wonder in your voice. Pause at every '...'. "
-    "Never loud, rushed or overexcited."
+    "Voice: a soft, warm, tender female voice, like a loving parent whispering a bedtime story beside a sleepy "
+    "child. Pace: very slow and unhurried, lingering on words and letting phrases trail off. Tone: gentle, cozy, "
+    "with a quiet smile and soft wonder. Do NOT sound like reading aloud or performing; never loud, bright or excited."
 )
 TTS_FALLBACK = ("tts-1", "shimmer")
+PAUSE_PHRASE, PAUSE_PARAGRAPH, LEAD_IN = 1.8, 3.2, 1.0  # seconds of real silence
 tts_locks: dict = {}
 
 
@@ -347,36 +354,61 @@ def clean_for_tts(text: str) -> str:
     return re.sub(r"[ \t]+", " ", text).strip()
 
 
-def chunk_text(text: str, limit: int = 3000) -> List[str]:
-    chunks, cur = [], ""
-    for para in text.split("\n\n"):
-        para = para.strip()
-        if not para:
-            continue
-        if cur and len(cur) + len(para) + 2 > limit:
-            chunks.append(cur)
-            cur = ""
-        cur = f"{cur}\n\n{para}" if cur else para[:limit]
-    if cur:
-        chunks.append(cur)
-    return chunks
+def split_phrases(text: str) -> List[tuple]:
+    """Split into spoken phrases (at '...' and paragraph breaks) with the silence to insert after each."""
+    out = []
+    for para in re.split(r"\n\s*\n|\n", text):
+        parts = [p.strip(" ,;") for p in re.split(r"\.\.\.|…", para)]
+        parts = [p for p in parts if re.search(r"\w", p)]
+        merged: List[str] = []
+        for p in parts:  # keep phrases long enough to sound natural
+            if merged and len(merged[-1]) < 30:
+                merged[-1] = f"{merged[-1]}, {p}"
+            else:
+                merged.append(p)
+        for i, p in enumerate(merged):
+            if not re.search(r"[.!?]$", p):
+                p += "."
+            out.append((p[:1500], PAUSE_PARAGRAPH if i == len(merged) - 1 else PAUSE_PHRASE))
+    return out
+
+
+def silence(sec: float) -> bytes:
+    return b"\x00\x00" * int(sec * TTS_SR)
+
+
+def encode_mp3(pcm: bytes) -> bytes:
+    enc = lameenc.Encoder()
+    enc.set_bit_rate(64)
+    enc.set_in_sample_rate(TTS_SR)
+    enc.set_channels(1)
+    enc.set_quality(2)
+    return bytes(enc.encode(pcm)) + bytes(enc.flush())
 
 
 async def synthesize(text: str, instructions: str) -> bytes:
+    """Record each phrase separately, then stitch with real silences for a slow, meditative pace."""
     tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
-    out = []
-    for chunk in chunk_text(text):
-        try:
-            audio = await asyncio.wait_for(
-                tts.generate_speech(text=chunk, model=TTS_MODEL, voice=TTS_VOICE,
-                                    instructions=instructions, response_format="mp3"), timeout=120)
-        except Exception:  # noqa: BLE001
-            logger.exception("primary TTS failed, using fallback")
-            audio = await asyncio.wait_for(
-                tts.generate_speech(text=chunk, model=TTS_FALLBACK[0], voice=TTS_FALLBACK[1],
-                                    speed=0.9, response_format="mp3"), timeout=120)
-        out.append(audio)
-    return b"".join(out)
+    sem = asyncio.Semaphore(5)
+    phrases = split_phrases(text)
+
+    async def one(phrase: str) -> bytes:
+        async with sem:
+            try:
+                return await asyncio.wait_for(
+                    tts.generate_speech(text=phrase, model=TTS_MODEL, voice=TTS_VOICE,
+                                        instructions=instructions, response_format="pcm"), timeout=90)
+            except Exception:  # noqa: BLE001
+                logger.exception("primary TTS failed, using fallback")
+                return await asyncio.wait_for(
+                    tts.generate_speech(text=phrase, model=TTS_FALLBACK[0], voice=TTS_FALLBACK[1],
+                                        speed=0.85, response_format="pcm"), timeout=90)
+
+    clips = await asyncio.gather(*(one(p) for p, _ in phrases))
+    pcm = bytearray(silence(LEAD_IN))
+    for clip, (_, pause) in zip(clips, phrases):
+        pcm += clip[: len(clip) - len(clip) % 2] + silence(pause)
+    return encode_mp3(bytes(pcm))
 
 
 @api_router.post("/meditations/{script_id}/audio")
@@ -387,8 +419,9 @@ async def script_audio(script_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Not found")
     lock = tts_locks.setdefault(script_id, asyncio.Lock())
     async with lock:
-        doc = await db.scripts.find_one({"id": script_id}, {"_id": 0, "audio_file_id": 1, "title": 1, "content": 1, "audience": 1})
-        if not doc.get("audio_file_id"):
+        doc = await db.scripts.find_one(
+            {"id": script_id}, {"_id": 0, "audio_file_id": 1, "audio_version": 1, "title": 1, "content": 1, "audience": 1})
+        if not doc.get("audio_file_id") or doc.get("audio_version") != TTS_VERSION:
             instructions = TTS_KIDS_INSTRUCTIONS if doc.get("audience") == "kids" else TTS_INSTRUCTIONS
             try:
                 audio = await synthesize(clean_for_tts(f"{doc['title']}.\n\n{doc['content']}"), instructions)
@@ -396,7 +429,13 @@ async def script_audio(script_id: str, request: Request):
                 logger.exception("TTS failed for %s", script_id)
                 raise HTTPException(status_code=502, detail="Voice generation failed")
             file_id = await audio_fs.upload_from_stream(f"{script_id}.mp3", audio)
-            await db.scripts.update_one({"id": script_id}, {"$set": {"audio_file_id": str(file_id)}})
+            old = doc.get("audio_file_id")
+            await db.scripts.update_one({"id": script_id}, {"$set": {"audio_file_id": str(file_id), "audio_version": TTS_VERSION}})
+            if old:
+                try:
+                    await audio_fs.delete(ObjectId(old))
+                except Exception:  # noqa: BLE001
+                    pass
     tts_locks.pop(script_id, None)
     return {"url": f"/api/audio/{script_id}.mp3"}
 

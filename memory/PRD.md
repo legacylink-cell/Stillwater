@@ -33,6 +33,8 @@
 
 - Ambient sounds, story favourites, bedtime routine, free trial (Jun 2026): synthesized loopable rain/ocean/Brahms lullaby (assets/sounds, generator /app/scripts/gen_ambient.py) with chip picker in every session (lullaby default for kids); heart to favourite stories + "Favourite stories" row in Kids tab (PATCH /api/meditations/{id}/favorite, GET /api/meditations?audience=&favorite=); one-tap Bedtime routine (auto balloon breathing → auto bedtime story using saved child name → session with lullaby, or replay a favourite); 7-day trial set on RC products, paywall reads trial from store introPrice (Test Store doesn't expose it, falls back to normal button) (iteration_6 passed)
 
+- Softer meditation voice + quieter background (Jun 2026): TTS voice "shimmer" with soft/breathy/very slow instructions; each phrase recorded separately and stitched with real silences (1.8s phrase, 3.2s paragraph) → MP3 via lameenc; TTS_VERSION=2 re-records old narrations. Ambient sits far below the voice (rain ≈7% volume under voice, ~19% alone) (iteration_7 passed)
+
 ## Backlog
 - P0 (user, store side): App Store Connect subscription products + RevenueCat store credentials for real purchases
 - P1: free trial (e.g. 7 days) on the subscription
