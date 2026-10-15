@@ -4,6 +4,12 @@ import { Platform } from "react-native";
 import Purchases, { LOG_LEVEL, type CustomerInfo, type PurchasesPackage } from "react-native-purchases";
 
 import { useAuth } from "@/src/auth";
+import { storage } from "@/src/utils/storage";
+
+// PREVIEW-ONLY testing switch. `__DEV__` is false in published / App Store builds,
+// so this can never unlock Premium for real users.
+export const previewUnlockAvailable = __DEV__;
+const PREVIEW_UNLOCK_KEY = "preview_unlock_all";
 
 const REVENUECAT_TEST_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
 const REVENUECAT_IOS_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
@@ -95,8 +101,21 @@ function useSubscriptionContext(userId: string | null) {
 
   const restoreMutation = useMutation({ mutationFn: () => Purchases.restorePurchases() });
 
+  const [previewUnlock, setPreviewUnlockState] = useState(false);
+  useEffect(() => {
+    if (!previewUnlockAvailable) return;
+    storage.getItem<boolean>(PREVIEW_UNLOCK_KEY, false).then((v) => setPreviewUnlockState(!!v));
+  }, []);
+  const setPreviewUnlock = (on: boolean) => {
+    if (!previewUnlockAvailable) return;
+    setPreviewUnlockState(on);
+    storage.setItem(PREVIEW_UNLOCK_KEY, on);
+  };
+
   const info = customerInfoQuery.data;
-  const isSubscribed = info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER] !== undefined;
+  const hasEntitlement = info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER] !== undefined;
+  const previewUnlocked = previewUnlockAvailable && previewUnlock;
+  const isSubscribed = hasEntitlement || previewUnlocked;
   const identityReady = !!info?.originalAppUserId && !info.originalAppUserId.startsWith("$RCAnonymousID:");
 
   return {
@@ -104,10 +123,13 @@ function useSubscriptionContext(userId: string | null) {
     offerings: offeringsQuery.data,
     offeringsError: offeringsQuery.error,
     isSubscribed,
+    hasEntitlement,
+    previewUnlocked,
+    setPreviewUnlock,
     identityReady,
     identityError,
     // Still resolving whether the user is premium.
-    isLoading: rcEnabled && !identityError && (!boundUser || customerInfoQuery.isLoading),
+    isLoading: !previewUnlocked && rcEnabled && !identityError && (!boundUser || customerInfoQuery.isLoading),
     offeringsLoading: offeringsQuery.isLoading,
     purchase: purchaseMutation.mutateAsync,
     restore: restoreMutation.mutateAsync,

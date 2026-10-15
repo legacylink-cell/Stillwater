@@ -29,6 +29,8 @@
 - Kids corner (Jun 2026): new Kids tab (Today · Breathe · Kids · Journey; Profile moved to avatar on Today). AI calm stories for ages 4–10 (Claude, kids prompt) read by the same voice in a playful, gentle tone; Balloon / Snake / Bumblebee breathing games (5 rounds, stars, celebration); kids sessions count toward streak with a "Kids" label in Journey
 - Premium subscription (Jun 2026): Emergent-managed RevenueCat (entitlement "pro", $9.99/month, $79.99/year). Kids corner + voice narration are Premium; paywall with simulated test purchase, restore purchases; Profile shows Premium status. Details in /app/memory/revenuecat.md (iteration_4 passed)
 
+- Preview-only "unlock everything" switch in Profile (Jun 2026): gated by __DEV__, stored locally (key preview_unlock_all), never present in App Store builds (iteration_5 passed)
+
 ## Backlog
 - P0 (user, store side): App Store Connect subscription products + RevenueCat store credentials for real purchases
 - P1: free trial (e.g. 7 days) on the subscription

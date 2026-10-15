@@ -3,13 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, tzOffset, type Stats } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
-import { useSubscription } from "@/src/revenuecat";
+import { previewUnlockAvailable, useSubscription } from "@/src/revenuecat";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function Profile() {
@@ -18,7 +18,7 @@ export default function Profile() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, signOut } = useAuth();
-  const { isSubscribed } = useSubscription();
+  const { hasEntitlement, previewUnlocked, setPreviewUnlock } = useSubscription();
   const [busy, setBusy] = useState(false);
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
 
@@ -62,11 +62,30 @@ export default function Profile() {
           <View style={{ flex: 1 }}>
             <Text style={styles.premiumTitle}>Stillwater Premium</Text>
             <Text style={styles.premiumSub} testID="profile-premium-status">
-              {isSubscribed ? "Active · voice & kids unlocked" : "Unlock the voice guide and Kids corner"}
+              {hasEntitlement
+                ? "Active · voice & kids unlocked"
+                : previewUnlocked
+                  ? "Unlocked for testing (preview only)"
+                  : "Unlock the voice guide and Kids corner"}
             </Text>
           </View>
           <Feather name="chevron-right" size={20} color={colors.onBrandPrimary} />
         </Press>
+        {previewUnlockAvailable ? (
+          <View style={styles.devBox} testID="preview-unlock-box">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.devTitle}>Preview testing</Text>
+              <Text style={styles.devSub}>Unlock every feature. Only visible in preview / Expo Go, never in the App Store version.</Text>
+            </View>
+            <Switch
+              testID="preview-unlock-switch"
+              value={previewUnlocked}
+              onValueChange={setPreviewUnlock}
+              trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
+              thumbColor={colors.surface}
+            />
+          </View>
+        ) : null}
       </ScrollView>
       <View style={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + spacing.lg }}>
         <Press
@@ -104,6 +123,20 @@ const useStyles = makeStyles((c) => ({
   },
   premiumTitle: { fontSize: 15, fontWeight: "600", color: c.onBrandPrimary },
   premiumSub: { fontSize: 13, color: c.onBrandPrimary, opacity: 0.85, marginTop: 2 },
+  devBox: {
+    marginTop: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: c.warning,
+    backgroundColor: c.surfaceSecondary,
+  },
+  devTitle: { fontSize: 15, fontWeight: "600", color: c.onSurface },
+  devSub: { fontSize: 12, color: c.muted, marginTop: 2, lineHeight: 17 },
   title: { fontFamily: fonts.display, fontSize: 30, color: c.onSurface },
   idRow: { flexDirection: "row", alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
   avatar: { width: 64, height: 64, borderRadius: 32 },

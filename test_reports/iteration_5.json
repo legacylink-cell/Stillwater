@@ -1,0 +1,28 @@
+{
+  "summary": "Iteration 5 (Preview-only Unlock-All switch) PASSES end-to-end — all 7 flows in the review request succeeded on web preview (390x844). Setup: re-seeded user_sessions for both test_session_token_123 (user_test0001, already has 'pro' entitlement from iter4) and test_session_token_456 (user_test0002, non-subscribed). Verified in /app/frontend/src/revenuecat.tsx: previewUnlockAvailable = __DEV__ (true only in preview/Expo Go, false in App Store builds), key is 'preview_unlock_all' (per-device via storage wrapper → web localStorage), and isSubscribed = hasEntitlement || previewUnlocked with status text preferring hasEntitlement first (so a RC-active user shows 'Active · voice & kids unlocked' even if the preview flag is on). Flow results for user_test0002 (non-subscribed): (1) Pre-toggle Kids tab shows kids-unlock-banner; kids-story-card routed to /paywall. (2) home-profile-button → /profile shows preview-unlock-box with preview-unlock-switch OFF and profile-premium-status 'Unlock the voice guide and Kids corner'. (3) Toggling preview-unlock-switch ON updates profile-premium-status to 'Unlocked for testing (preview only)' and writes localStorage['preview_unlock_all']='true'. (4) Kids tab: kids-unlock-banner hidden; kids-story-card → /generate?audience=kids and shows kids moods (mood-bedtime visible). (5) kids-game-balloon → kids-breathing-screen (url /kids-breathing?game=balloon). (6) Adult AI meditation session (mood-calm, 3 min): after script stream + begin, session-screen shows session-mute-button WITHOUT session-voice-unlock-button (voice ready in ~18s). (7) Full page reload (via /profile deep-link + nav) persists both the switch state and 'Unlocked for testing (preview only)' label — storage is read on mount by useEffect in useSubscriptionContext. (8) Toggling OFF: profile-premium-status reverts to 'Unlock the voice guide and Kids corner' and kids-unlock-banner reappears on Kids tab (gating restored). (9) Regression user_test0001 (Bearer test_session_token_123, RC Test Store 'pro' active): profile-premium-status shows 'Active · voice & kids unlocked' as expected. No red screen, no PAGEERRORs; only a benign expo-router GO_BACK dev warning when session-close-button was pressed at the end of a fresh session (expected, no history on direct nav).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_5.json",
+    "/app/test_reports/iteration_4.json"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "revenuecat.tsx: previewUnlocked is correctly OR'd with hasEntitlement for isSubscribed, so gating in kids.tsx (!isSubscribed) and session.tsx voice gating respond immediately. Good.",
+    "revenuecat.tsx: status text priority 'hasEntitlement → previewUnlocked → fallback' in profile.tsx ensures real subscribers never see the preview-only label even if a stale local flag is on from the same browser. Verified with u1 regression.",
+    "revenuecat.tsx line 11: previewUnlockAvailable = __DEV__ is the correct guard — tree-shakes false in production App Store builds so preview-unlock-box renders nothing and setPreviewUnlock is a no-op.",
+    "profile.tsx: preview-unlock-box is only mounted when previewUnlockAvailable, satisfying the requirement that this UI is never visible in App Store builds.",
+    "Note (not a bug): preview_unlock_all is per-device, not per-user. Switching users in the same browser carries the flag over; the status-text ordering handles this cleanly, but any kids-only gating still unlocks for whoever is logged in on that device. This matches the stated design (testing switch) and is tightly fenced by __DEV__."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped per request)", "frontend": "100% (9/9 flows: pre-toggle gating, profile preview-unlock-box, switch ON → status text + localStorage, kids unlock, kids story → /generate?audience=kids, kids-game-balloon → kids-breathing, adult session voice ready without voice-unlock-button, reload persistence, toggle OFF reverts gating, u1 regression Active)"},
+  "seed_data_creation": "Re-upserted user_sessions {test_session_token_123 → user_test0001, test_session_token_456 → user_test0002, expires_at = now+7d} and users (user_test0001, user_test0002) in db test_database before the run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Preview unlock verified. localStorage key is 'preview_unlock_all' on web (per-device). To test non-subscribed flows, (a) use user_test0002 (test_session_token_456) and (b) clear localStorage 'preview_unlock_all' before the run. user_test0001 is still subscribed on the RC Test Store from iter4; its profile-premium-status will always show 'Active · voice & kids unlocked' because hasEntitlement is checked before previewUnlocked. Switching users in the browser: localStorage.removeItem('preview_unlock_all'); localStorage.setItem('auth_token', JSON.stringify('<token>')); then goto '/' (direct deep links hydrate after home mount). Backend seeding command used: mongosh test_database upsert on users + user_sessions. Voice TTS still takes ~15-40s on first play per script id; the mute-vs-voice-unlock check loops with 2s polling for up to 40s."
+}
