@@ -22,6 +22,17 @@ function label(pkg: PurchasesPackage) {
   return pkg.product.title || pkg.identifier;
 }
 
+// Reads the free-trial length straight from the store product (never hardcoded).
+function trialLabel(pkg: PurchasesPackage | null) {
+  const ip = pkg?.product.introPrice;
+  if (!ip || ip.price !== 0) return null;
+  const n = ip.periodNumberOfUnits;
+  if (ip.periodUnit === "WEEK") return `${n * 7}-day free trial`;
+  if (ip.periodUnit === "DAY") return `${n}-day free trial`;
+  if (ip.periodUnit === "MONTH") return `${n}-month free trial`;
+  return "Free trial";
+}
+
 export default function Paywall() {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -40,6 +51,7 @@ export default function Paywall() {
   }, [pkgs, selectedId]);
 
   const selected = pkgs.find((p) => p.identifier === selectedId) ?? null;
+  const selectedTrial = trialLabel(selected);
 
   const doPurchase = async () => {
     if (!selected) return;
@@ -126,6 +138,7 @@ export default function Paywall() {
             {pkgs.map((p) => {
               const active = p.identifier === selectedId;
               const perMonth = p.packageType === "ANNUAL" ? p.product.pricePerMonthString : null;
+              const trial = trialLabel(p);
               return (
                 <Press
                   key={p.identifier}
@@ -136,6 +149,7 @@ export default function Paywall() {
                   <Feather name={active ? "check-circle" : "circle"} size={20} color={active ? colors.brandPrimary : colors.muted} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.pkgTitle}>{label(p)}</Text>
+                    {trial ? <Text style={styles.trial} testID={`paywall-trial-${p.packageType.toLowerCase()}`}>{trial}</Text> : null}
                     {perMonth ? <Text style={styles.pkgSub}>{perMonth} / month</Text> : null}
                   </View>
                   <Text style={styles.pkgPrice} testID={`paywall-price-${p.packageType.toLowerCase()}`}>{p.product.priceString}</Text>
@@ -157,7 +171,9 @@ export default function Paywall() {
         {!sub.isSubscribed && pkgs.length > 0 ? (
           <Press testID="paywall-subscribe-button" style={[styles.primary, buyDisabled && { opacity: 0.45 }]} disabled={buyDisabled} onPress={onBuy}>
             {sub.isPurchasing ? <ActivityIndicator color={colors.onBrandPrimary} /> : (
-              <Text style={styles.primaryText}>Continue{selected ? ` · ${selected.product.priceString}` : ""}</Text>
+              <Text style={styles.primaryText}>
+                {selectedTrial ? `Start ${selectedTrial}` : `Continue${selected ? ` · ${selected.product.priceString}` : ""}`}
+              </Text>
             )}
           </Press>
         ) : null}
@@ -165,7 +181,10 @@ export default function Paywall() {
           {sub.isRestoring ? <ActivityIndicator color={colors.onSurfaceSecondary} /> : <Text style={styles.secondaryText}>Restore purchases</Text>}
         </Press>
         <Text style={styles.legal}>
-          {isTestStore ? "Test mode: purchases here are simulated and free. " : ""}Renews automatically. Cancel anytime in your App Store settings.
+          {isTestStore ? "Test mode: purchases here are simulated and free. " : ""}
+          {selectedTrial && selected
+            ? `Free during your ${selectedTrial}, then ${selected.product.priceString} per ${selected.packageType === "ANNUAL" ? "year" : "month"}. Cancel anytime before it ends in your App Store settings.`
+            : "Renews automatically. Cancel anytime in your App Store settings."}
         </Text>
       </View>
 
@@ -225,6 +244,7 @@ const useStyles = makeStyles((c) => ({
   pkgActive: { borderColor: c.brandPrimary, backgroundColor: c.surfaceTertiary },
   pkgTitle: { fontSize: 16, fontWeight: "600", color: c.onSurface },
   pkgSub: { fontSize: 12, color: c.muted, marginTop: 2 },
+  trial: { fontSize: 12, fontWeight: "700", color: c.brandPrimary, marginTop: 2 },
   pkgPrice: { fontSize: 16, fontWeight: "600", color: c.onSurface },
   activeBox: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing["2xl"], padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.surfaceSecondary },
   activeText: { flex: 1, fontSize: 15, color: c.onSurface },

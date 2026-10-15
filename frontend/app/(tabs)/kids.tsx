@@ -1,10 +1,13 @@
 import { Feather } from "@react-native-vector-icons/feather";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { api, type Script } from "@/src/api";
 import { Press } from "@/src/components/press";
+import { KIDS_FAVORITES_PATH, storySessionHref } from "@/src/kids";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";
 import { fonts, makeStyles, radius, spacing, useTheme, type ThemeColors } from "@/src/theme";
@@ -23,6 +26,7 @@ export default function Kids() {
   const { isSubscribed } = useSubscription();
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const go = (href: Href) => router.push(isSubscribed ? href : "/paywall");
+  const favs = useQuery({ queryKey: ["favorites", "kids"], queryFn: () => api<Script[]>(KIDS_FAVORITES_PATH), enabled: isSubscribed });
 
   return (
     <View style={styles.root} testID="kids-screen">
@@ -42,6 +46,25 @@ export default function Kids() {
 
         <Animated.View entering={FadeInDown.duration(500)}>
           <Press
+            testID="kids-bedtime-routine-card"
+            style={styles.routine}
+            onPress={() => go({ pathname: "/kids-breathing", params: { game: "balloon", routine: "bedtime" } })}
+          >
+            <View style={styles.routineIcon}>
+              <Feather name="moon" size={22} color={colors.onSurfaceInverse} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.routineTitle}>Bedtime routine</Text>
+              <Text style={styles.routineSub}>Balloon breathing, then a story with a soft lullaby</Text>
+            </View>
+            <View style={styles.routinePlay}>
+              <Feather name={isSubscribed ? "play" : "lock"} size={18} color={colors.onSurface} />
+            </View>
+          </Press>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(80).duration(500)}>
+          <Press
             testID="kids-story-card"
             style={styles.story}
             onPress={() => go({ pathname: "/generate", params: { audience: "kids" } })}
@@ -57,6 +80,27 @@ export default function Kids() {
             </View>
           </Press>
         </Animated.View>
+
+        {isSubscribed ? (
+          <>
+            <Text style={styles.section}>Favourite stories</Text>
+            {favs.data && favs.data.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.xl }} contentContainerStyle={styles.favRow}>
+                {favs.data.map((s) => (
+                  <Press key={s.id} testID={`kids-favorite-${s.id}`} style={styles.fav} onPress={() => router.push(storySessionHref(s))}>
+                    <Feather name="heart" size={16} color={colors.error} />
+                    <Text style={styles.favTitle} numberOfLines={2}>{s.title}</Text>
+                    <Text style={styles.favSub}>{s.duration_min} min · {s.mood}</Text>
+                  </Press>
+                ))}
+              </ScrollView>
+            ) : (
+              <Text style={styles.favEmpty} testID="kids-favorites-empty">
+                Tap the heart during a story to save it here for bedtime replays.
+              </Text>
+            )}
+          </>
+        ) : null}
 
         <Text style={styles.section}>Breathing games</Text>
         {GAMES.map((g, i) => (
@@ -99,6 +143,34 @@ const useStyles = makeStyles((c) => ({
   },
   lockText: { flex: 1, color: c.onSurfaceInverse, fontSize: 14 },
   lockCta: { color: c.kidsSun, fontWeight: "700", fontSize: 14 },
+  routine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: c.surfaceInverse,
+    marginBottom: spacing.lg,
+  },
+  routineIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center" },
+  routineTitle: { fontFamily: fonts.display, fontSize: 20, color: c.onSurfaceInverse },
+  routineSub: { fontSize: 13, color: c.onSurfaceInverse, opacity: 0.75, marginTop: 2 },
+  routinePlay: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.kidsSun, alignItems: "center", justifyContent: "center" },
+  favRow: { paddingHorizontal: spacing.xl, gap: spacing.md },
+  fav: {
+    flexShrink: 0,
+    width: 160,
+    minHeight: 120,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: c.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: c.border,
+    gap: spacing.sm,
+  },
+  favTitle: { fontSize: 15, fontWeight: "600", color: c.onSurface },
+  favSub: { fontSize: 12, color: c.muted, textTransform: "capitalize" },
+  favEmpty: { fontSize: 14, color: c.muted, lineHeight: 20 },
   story: { borderRadius: radius.lg, backgroundColor: c.kidsSky, padding: spacing.xl, overflow: "hidden", gap: spacing.sm },
   storyMoon: {
     position: "absolute",

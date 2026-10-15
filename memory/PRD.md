@@ -31,6 +31,8 @@
 
 - Preview-only "unlock everything" switch in Profile (Jun 2026): gated by __DEV__, stored locally (key preview_unlock_all), never present in App Store builds (iteration_5 passed)
 
+- Ambient sounds, story favourites, bedtime routine, free trial (Jun 2026): synthesized loopable rain/ocean/Brahms lullaby (assets/sounds, generator /app/scripts/gen_ambient.py) with chip picker in every session (lullaby default for kids); heart to favourite stories + "Favourite stories" row in Kids tab (PATCH /api/meditations/{id}/favorite, GET /api/meditations?audience=&favorite=); one-tap Bedtime routine (auto balloon breathing → auto bedtime story using saved child name → session with lullaby, or replay a favourite); 7-day trial set on RC products, paywall reads trial from store introPrice (Test Store doesn't expose it, falls back to normal button) (iteration_6 passed)
+
 ## Backlog
 - P0 (user, store side): App Store Connect subscription products + RevenueCat store credentials for real purchases
 - P1: free trial (e.g. 7 days) on the subscription

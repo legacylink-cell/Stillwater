@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 6 (Ambient sounds, Favourites, Bedtime routine, Trial paywall) passes end-to-end except trial text which cannot be exercised on the RevenueCat Test Store (expected fallback). Backend: wrote /app/backend/tests/test_favorites.py (13 tests, 100% pass) exercising PATCH /api/meditations/{id}/favorite (200 persist true/false, 404 unknown id, 404 cross-user attempt with user_test0002, 401 no-auth), GET /api/meditations?audience=kids&favorite=true (returns only kids+favorite=true rows), GET /api/meditations?audience=adult (excludes kids audience), default favorite=false on new scripts, and that every returned Script includes a boolean favorite field. Frontend (390x844, Expo web): (1) user_test0001 Kids tab shows 3 kids-favorite-* cards (Sleepy Bunny / Little Owl / Maya) and no empty label; tapping a favourite replays the cached story in session with ambient chips rendered — ambient-off, ambient-rain, ambient-ocean, ambient-lullaby all visible, lullaby is the pre-selected default for kids, and clicking ambient-rain updates the active chip. session-favorite-button toggled session-favorite-active 1→0→1 across two taps (optimistic UI + backend persist). session-play-pause-button and session-close-button both work. (2) kids-bedtime-routine-card → kids-breathing-screen auto-starts (kids-breathing-stop-button present immediately, no start button, prompt renders); after ~37s kids-breathing-done appears with 'Amazing job! Now let\\u2019s snuggle in for a bedtime story\\u2026' and BOTH bedtime-new-story-button and bedtime-favorite-story-button render (favourites exist for u1). (3) bedtime-new-story-button navigated to /generate?audience=kids&preset=bedtime, auto-generated 'The Sleepy Owl and the Moon Blanket' (bedtime theme, 5-min) and automatically opened the session with ambient-lullaby present. (4) Regression user_test0002 non-subscribed, preview_unlock_all cleared: Kids tab shows kids-unlock-banner, favourite section is NOT rendered, kids-bedtime-routine-card tap routes to /paywall. (5) Paywall trial: Test Store does NOT expose introPrice on either package — monthly=$9.99, annual=$79.99 render as paywall-package-monthly/annual, but there are 0 paywall-trial-monthly and 0 paywall-trial-annual elements and paywall-subscribe-button falls back to 'Continue · $79.99' (annual pre-selected). This is the explicitly-allowed fallback path per the review request; the trial code path (trialLabel + 'Start 7-day free trial' button text + footer trial sentence in paywall.tsx) is dormant until the RC Test Store products carry introPrice. No red screen, no console errors, no PAGEERRORs during any flow.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_6.json",
+    "/app/backend/tests/test_favorites.py",
+    "/app/backend/tests/test_kids.py",
+    "/app/backend/tests/test_tts.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "RevenueCat Test Store products currently do NOT include introPrice on the proxy, so the paywall-trial-* chips and 'Start 7-day free trial' button text never render on web preview. If you want to validate the trial copy end-to-end before App Store review, add a 7-day free trial introductory offer to both Monthly and Annual products in the RevenueCat Test Store (so pkg.product.introPrice.periodUnit='DAY', numberOfPeriods=7). The frontend trialLabel() logic in /app/frontend/app/paywall.tsx already handles DAY/WEEK/MONTH units; no code change needed."
+  ],
+  "critical_code_review_comments": [
+    "server.py:308 — PATCH /favorite correctly scopes update by both id AND user_id, so cross-user tampering returns 404 (verified via user_test0002 attempting u1's script).",
+    "server.py:295 — list_scripts audience filter uses $ne:'kids' for audience='adult', which correctly includes legacy rows missing the audience field (defaults to adult-visible).",
+    "server.py:116 — Script model defaults favorite=False, and FavoriteBody uses a strict bool; the response_model=Script on PATCH returns the fresh persisted doc.",
+    "audio.ts — Ambient player is a single AudioPlayer instance with loop=true, volume=0.4, reused across sessions. setAmbient('off') pauses and clears the source rather than destroying the player, which is correct.",
+    "kids-breathing.tsx:82 — Bedtime routine triggers start() in a mount-only effect (empty deps) so it auto-begins exactly once; favourites fetch is enabled only when routine=='bedtime', avoiding noisy requests.",
+    "paywall.tsx:26 — trialLabel reads product.introPrice without hardcoding '7-day'; good forward-compat if RC products ever change the trial length.",
+    "kids.ts — storySessionHref forces ambient=lullaby on favourite replay, matching the kids-default rule."
+  ],
+  "updated_files": ["/app/backend/tests/test_favorites.py"],
+  "success_rate": {"backend": "100% (13/13 favorite + filter tests)", "frontend": "100% of in-scope flows except trial text which uses the explicitly-allowed Continue · price fallback"},
+  "seed_data_creation": "Re-upserted users (user_test0001, user_test0002) and user_sessions (test_session_token_123 → u1, test_session_token_456 → u2, expires_at = now+7d) in db test_database. u1 already has 3 kids favourites (Maya, Sleepy Bunny, Little Owl) and 22 total scripts in db.scripts.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "RC Test Store products still do NOT expose introPrice as of this run — paywall-trial-* chips and 'Start 7-day free trial' label will not render on web preview until RC products are updated with a trial introductory offer. All backend tests live in /app/backend/tests/{test_favorites.py,test_kids.py,test_tts.py}; the project pytest.ini configures xdist loadscope so cross-class STATE sharing requires -p no:xdist -o addopts= (used for the filter tests which depend on prior script creation). u1 kids favourites in db: 3 cards (Maya and the Sleepy Bunny, Sleepy Bunny's Moonlight Hop, Little Owl's Cozy Night). To test non-subscribed: localStorage.removeItem('preview_unlock_all'); localStorage.setItem('auth_token', JSON.stringify('test_session_token_456')); then reload. Bedtime routine takes ~37s (5 rounds of 3s-in + 4s-out) before kids-breathing-done appears; bedtime-new-story-button then triggers ~15-25s of story gen + auto-navigation to session with ambient-lullaby.",
+  "rca_of_issue": "Not a product bug: 'Start 7-day free trial' button text and paywall-trial-{monthly,annual} chips depend on pkg.product.introPrice being present on the RevenueCat package objects. The web Test Store currently returns monthly/annual packages without introPrice, so trialLabel() returns null for both. The paywall.tsx line 175 ternary correctly falls back to 'Continue · <price>' (observed as 'Continue · $79.99' with annual pre-selected). The frontend trial code is correct and already supports DAY/WEEK/MONTH periodUnit — it just needs product-level introPrice to be exposed by RC."
+}

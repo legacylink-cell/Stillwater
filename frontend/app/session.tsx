@@ -1,5 +1,5 @@
 import { Feather } from "@react-native-vector-icons/feather";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -9,7 +9,17 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, type Script } from "@/src/api";
-import { getNarrator, prepareNarration, stopNarration } from "@/src/audio";
+import {
+  AMBIENTS,
+  type Ambient,
+  getNarrator,
+  pauseAmbient,
+  playAmbient,
+  prepareNarration,
+  setAmbient,
+  stopAmbient,
+  stopNarration,
+} from "@/src/audio";
 import { useSubscription } from "@/src/revenuecat";
 import { Press } from "@/src/components/press";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -22,7 +32,15 @@ export default function Session() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ minutes: string; kind: string; title: string; scriptId?: string; mood?: string; audience?: string }>();
+  const params = useLocalSearchParams<{
+    minutes: string;
+    kind: string;
+    title: string;
+    scriptId?: string;
+    mood?: string;
+    audience?: string;
+    ambient?: string;
+  }>();
   const { isSubscribed, isLoading: subLoading } = useSubscription();
   const baseTotal = Math.max(1, parseInt(params.minutes ?? "5", 10)) * 60;
   const [total, setTotal] = useState(baseTotal);
@@ -41,6 +59,33 @@ export default function Session() {
   const anchor = useRef<{ at: number; base: number }>({ at: 0, base: 0 });
   const finished = useRef(false);
   const voiceReq = useRef(0);
+  const [ambient, setAmbientState] = useState<Ambient>(
+    (params.ambient as Ambient) || (params.audience === "kids" ? "lullaby" : "off"),
+  );
+  const runningRef = useRef(false);
+  runningRef.current = running;
+
+  // Load the chosen soundscape; it starts with the timer.
+  useEffect(() => {
+    setAmbient(ambient, false);
+    return () => stopAmbient();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const chooseAmbient = (k: Ambient) => {
+    setAmbientState(k);
+    setAmbient(k, runningRef.current);
+  };
+
+  const favorite = useMutation({
+    mutationFn: (fav: boolean) =>
+      api<Script>(`/meditations/${params.scriptId}/favorite`, { method: "PATCH", body: { favorite: fav } }),
+    onSuccess: (s) => {
+      qc.setQueryData(["script", params.scriptId], s);
+      qc.invalidateQueries({ queryKey: ["favorites"] });
+    },
+  });
+  const isFav = favorite.isPending ? !!favorite.variables : !!script.data?.favorite;
 
   const loadVoice = useCallback(async () => {
     if (!params.scriptId) return;
@@ -91,6 +136,7 @@ export default function Session() {
     const sub = AppState.addEventListener("change", (st) => {
       if (st !== "active") {
         setRunning(false);
+        pauseAmbient();
         if (voice === "ready") getNarrator().pause();
       }
     });
@@ -101,6 +147,7 @@ export default function Session() {
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       stopNarration();
+      stopAmbient();
       router.back();
       return true;
     });
@@ -112,6 +159,7 @@ export default function Session() {
     finished.current = true;
     setRunning(false);
     stopNarration();
+    stopAmbient();
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (secs < 30) {
       router.back();
@@ -153,8 +201,10 @@ export default function Session() {
       anchor.current = { at: Date.now(), base: spent };
       if (Platform.OS !== "web" && spent === 0) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       if (voice === "ready") getNarrator().play();
-    } else if (voice === "ready") {
-      getNarrator().pause();
+      playAmbient();
+    } else {
+      if (voice === "ready") getNarrator().pause();
+      pauseAmbient();
     }
     setRunning((r) => !r);
   };
@@ -204,13 +254,25 @@ export default function Session() {
         <Text style={styles.topTitle} numberOfLines={1} testID="session-title">
           {script.data?.title ?? params.title}
         </Text>
-        {voice === "ready" ? (
-          <Press testID="session-mute-button" style={styles.iconBtn} onPress={toggleMute} accessibilityLabel={muted ? "Unmute voice" : "Mute voice"}>
-            <Feather name={muted ? "volume-x" : "volume-2"} size={22} color={colors.onSurface} />
-          </Press>
-        ) : (
-          <View style={{ width: 44 }} />
-        )}
+        <View style={styles.topRight}>
+          {params.scriptId && script.data ? (
+            <Press
+              testID="session-favorite-button"
+              style={styles.iconBtn}
+              onPress={() => favorite.mutate(!isFav)}
+              accessibilityLabel={isFav ? "Remove from favourites" : "Save to favourites"}
+            >
+              <Feather name="heart" size={21} color={isFav ? colors.error : colors.onSurface} />
+              {isFav ? <View style={styles.favDot} testID="session-favorite-active" /> : null}
+            </Press>
+          ) : null}
+          {voice === "ready" ? (
+            <Press testID="session-mute-button" style={styles.iconBtn} onPress={toggleMute} accessibilityLabel={muted ? "Unmute voice" : "Mute voice"}>
+              <Feather name={muted ? "volume-x" : "volume-2"} size={22} color={colors.onSurface} />
+            </Press>
+          ) : null}
+          {!(params.scriptId && script.data) && voice !== "ready" ? <View style={{ width: 44 }} /> : null}
+        </View>
       </View>
 
       {voice !== "off" && voice !== "ready" ? (
@@ -273,6 +335,26 @@ export default function Session() {
         </View>
       )}
 
+      <View style={styles.ambientWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ambientRow}>
+          {AMBIENTS.map((a) => {
+            const active = a.id === ambient;
+            return (
+              <Press
+                key={a.id}
+                testID={`ambient-${a.id}`}
+                style={[styles.ambChip, active && styles.ambChipActive]}
+                onPress={() => chooseAmbient(a.id)}
+                accessibilityState={{ selected: active }}
+              >
+                <Feather name={a.icon as any} size={15} color={active ? colors.onSurfaceInverse : colors.onSurfaceSecondary} />
+                <Text style={[styles.ambText, active && { color: colors.onSurfaceInverse }]}>{a.label}</Text>
+              </Press>
+            );
+          })}
+        </ScrollView>
+      </View>
+
       <View style={[styles.controls, { paddingBottom: insets.bottom + spacing.xl }]}>
         <Press
           testID="session-play-pause-button"
@@ -298,6 +380,24 @@ const useStyles = makeStyles((c) => ({
   center: { alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.xl },
   top: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.lg, gap: spacing.sm },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  topRight: { flexDirection: "row", alignItems: "center" },
+  favDot: { position: "absolute", top: 12, right: 11, width: 6, height: 6, borderRadius: 3, backgroundColor: c.error },
+  ambientWrap: { height: 56, justifyContent: "center" },
+  ambientRow: { paddingHorizontal: spacing.xl, gap: spacing.sm, alignItems: "center" },
+  ambChip: {
+    flexShrink: 0,
+    height: 36,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+  },
+  ambChipActive: { backgroundColor: c.surfaceInverse, borderColor: c.surfaceInverse },
+  ambText: { fontSize: 13, fontWeight: "600", color: c.onSurfaceSecondary },
   voiceBar: {
     flexDirection: "row",
     alignItems: "center",

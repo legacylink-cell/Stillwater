@@ -19,6 +19,8 @@ This file is supposed to serve as a memory to you if you have to interact with u
 - Kids tab (stories + kids breathing games)
 - AI voice narration in sessions
 
+## Products: both $rc_monthly and $rc_annual now have a 7-day free trial (trial P1W, set Jun 2026 via /products)
+
 ## Check for project_state in revenuecat status api response. if the project_state is less then project_created, re-fetch RevenueCat playbook via the integration expert tool.
 Status check:
 `curl -sS -H "$AUTH" "$INTEGRATION_PROXY_URL/internal/revenuecat/projects/90947722-be59-4ee2-8797-f0306489254f/status"`

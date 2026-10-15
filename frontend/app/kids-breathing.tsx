@@ -1,5 +1,5 @@
 import { Feather } from "@react-native-vector-icons/feather";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -7,8 +7,9 @@ import { Platform, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api } from "@/src/api";
+import { api, type Script } from "@/src/api";
 import { Press } from "@/src/components/press";
+import { KIDS_FAVORITES_PATH, storySessionHref } from "@/src/kids";
 import { fonts, makeStyles, radius, spacing, useTheme, type ThemeColors } from "@/src/theme";
 
 const ROUNDS = 5;
@@ -24,8 +25,12 @@ export default function KidsBreathing() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
-  const { game = "balloon" } = useLocalSearchParams<{ game?: string }>();
+  const { game = "balloon", routine } = useLocalSearchParams<{ game?: string; routine?: string }>();
   const g = GAMES[game] ?? GAMES.balloon;
+  const bedtime = routine === "bedtime";
+  const favs = useQuery({ queryKey: ["favorites", "kids"], queryFn: () => api<Script[]>(KIDS_FAVORITES_PATH), enabled: bedtime });
+  const lastFav = favs.data?.[0];
+  const toStory = () => router.replace({ pathname: "/generate", params: { audience: "kids", preset: "bedtime" } });
 
   const [running, setRunning] = useState(false);
   const [phase, setPhase] = useState<"in" | "out">("in");
@@ -73,6 +78,12 @@ export default function KidsBreathing() {
 
   const balloon = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
+  // Bedtime routine: begin breathing right away.
+  useEffect(() => {
+    if (bedtime) start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <View style={styles.root} testID="kids-breathing-screen">
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
@@ -96,7 +107,9 @@ export default function KidsBreathing() {
               <Feather name="award" size={48} color={colors.onSurface} />
             </View>
             <Text style={styles.doneTitle}>Amazing job!</Text>
-            <Text style={styles.doneSub}>You took {ROUNDS} big calm breaths.</Text>
+            <Text style={styles.doneSub}>
+              {bedtime ? "Now let's snuggle in for a bedtime story…" : `You took ${ROUNDS} big calm breaths.`}
+            </Text>
           </Animated.View>
         ) : (
           <>
@@ -114,7 +127,19 @@ export default function KidsBreathing() {
       </View>
 
       <View style={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + spacing.xl }}>
-        {done ? (
+        {done && bedtime ? (
+          <View style={{ gap: spacing.sm }}>
+            <Press testID="bedtime-new-story-button" style={styles.btn} onPress={toStory}>
+              <Feather name="moon" size={18} color={colors.onBrandPrimary} />
+              <Text style={styles.btnText}>Story time</Text>
+            </Press>
+            {lastFav ? (
+              <Press testID="bedtime-favorite-story-button" style={styles.ghost} onPress={() => router.replace(storySessionHref(lastFav))}>
+                <Text style={styles.ghostText} numberOfLines={1}>Play favourite: {lastFav.title}</Text>
+              </Press>
+            ) : null}
+          </View>
+        ) : done ? (
           <View style={{ gap: spacing.sm }}>
             <Press testID="kids-breathing-again-button" style={styles.btn} onPress={start}>
               <Text style={styles.btnText}>Play again</Text>

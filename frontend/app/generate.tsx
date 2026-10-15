@@ -1,6 +1,6 @@
 import { Feather } from "@react-native-vector-icons/feather";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, streamMeditation, type Script } from "@/src/api";
 import { Press } from "@/src/components/press";
 import { useSubscription } from "@/src/revenuecat";
+import { storage } from "@/src/utils/storage";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const MOODS = ["Anxious", "Tired", "Restless", "Sad", "Overwhelmed", "Unfocused", "Grateful", "Calm"];
@@ -22,7 +23,9 @@ export default function Generate() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isSubscribed } = useSubscription();
-  const kids = useLocalSearchParams<{ audience?: string }>().audience === "kids";
+  const { audience, preset } = useLocalSearchParams<{ audience?: string; preset?: string }>();
+  const kids = audience === "kids";
+  const bedtime = kids && preset === "bedtime";
   const moods = kids ? KIDS_MOODS : MOODS;
   const durations = kids ? KIDS_DURATIONS : DURATIONS;
   const [mood, setMood] = useState<string | null>(null);
@@ -33,20 +36,25 @@ export default function Generate() {
   const [error, setError] = useState<string | null>(null);
   const [script, setScript] = useState<Script | null>(null);
 
-  const generate = async () => {
-    if (!mood) return;
+  const generate = async (over?: { mood: string; minutes: number; note: string }) => {
+    const m = over?.mood ?? mood;
+    const mins = over?.minutes ?? minutes;
+    const n = over?.note ?? note;
+    if (!m) return;
     setError(null);
     setText("");
     setScript(null);
     setBusy(true);
     try {
       const s = await streamMeditation(
-        { mood: mood.toLowerCase(), duration_min: minutes, note: note.trim() || undefined, audience: kids ? "kids" : "adult" },
+        { mood: m.toLowerCase(), duration_min: mins, note: n.trim() || undefined, audience: kids ? "kids" : "adult" },
         (d) => setText((t) => t + d),
       );
       setScript(s);
       // Premium: start recording the narrator's voice right away so it's ready by the time the session opens.
       if (isSubscribed) api(`/meditations/${s.id}/audio`, { method: "POST" }).catch(() => {});
+      if (kids && n.trim()) storage.setItem("kids_note", n.trim());
+      if (bedtime) setTimeout(() => begin(s, m), 1200);
     } catch (e: any) {
       setError(e?.message ?? "Something went wrong.");
     } finally {
@@ -54,27 +62,43 @@ export default function Generate() {
     }
   };
 
-  const begin = () => {
-    if (!script) return;
+  const begin = (s: Script | null = script, m: string | null = mood) => {
+    if (!s) return;
     router.replace({
       pathname: "/session",
       params: {
-        minutes: String(script.duration_min),
+        minutes: String(s.duration_min),
         kind: "ai",
-        title: script.title,
-        scriptId: script.id,
-        mood: mood ?? "",
+        title: s.title,
+        scriptId: s.id,
+        mood: m ?? "",
         audience: kids ? "kids" : "adult",
+        ambient: kids ? "lullaby" : "off",
       },
     });
   };
+
+  // Bedtime routine: write tonight's story straight away (uses the child's saved name).
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!bedtime || autoStarted.current) return;
+    autoStarted.current = true;
+    (async () => {
+      const saved = (await storage.getItem<string>("kids_note", "")) ?? "";
+      setMood("Bedtime");
+      setMinutes(5);
+      setNote(saved);
+      generate({ mood: "Bedtime", minutes: 5, note: saved });
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bedtime]);
 
   const showResult = busy || !!text;
 
   return (
     <View style={styles.root} testID="generate-screen">
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
-        <Text style={styles.title}>{kids ? "Make a calm story" : "Write my meditation"}</Text>
+        <Text style={styles.title}>{bedtime ? "Bedtime story" : kids ? "Make a calm story" : "Write my meditation"}</Text>
         <Press testID="generate-close-button" style={styles.iconBtn} onPress={() => router.back()} accessibilityLabel="Close">
           <Feather name="x" size={22} color={colors.onSurface} />
         </Press>
@@ -142,7 +166,7 @@ export default function Generate() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
         {script ? (
           <View style={{ gap: spacing.sm }}>
-            <Press testID="generate-begin-session-button" style={styles.primary} onPress={begin}>
+            <Press testID="generate-begin-session-button" style={styles.primary} onPress={() => begin()}>
               <Feather name="play" size={18} color={colors.onBrandPrimary} />
               <Text style={styles.primaryText}>Begin session</Text>
             </Press>
@@ -151,7 +175,7 @@ export default function Generate() {
             </Press>
           </View>
         ) : error && showResult ? (
-          <Press testID="generate-retry-button" style={styles.primary} onPress={generate}>
+          <Press testID="generate-retry-button" style={styles.primary} onPress={() => generate()}>
             <Text style={styles.primaryText}>Try again</Text>
           </Press>
         ) : (
@@ -159,7 +183,7 @@ export default function Generate() {
             testID="generate-submit-button"
             style={[styles.primary, (!mood || busy) && { opacity: 0.45 }]}
             disabled={!mood || busy}
-            onPress={generate}
+            onPress={() => generate()}
           >
             {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : (
               <>

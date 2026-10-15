@@ -113,7 +113,12 @@ class Script(BaseModel):
     title: str
     content: str
     audience: str = "adult"
+    favorite: bool = False
     created_at: str
+
+
+class FavoriteBody(BaseModel):
+    favorite: bool
 
 
 # ---------- Auth ----------
@@ -284,6 +289,30 @@ async def generate_script(body: GenerateRequest, request: Request):
 
     return StreamingResponse(event_gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@api_router.get("/meditations", response_model=List[Script])
+async def list_scripts(request: Request, audience: Optional[Audience] = None, favorite: Optional[bool] = None):
+    user = await get_current_user(request)
+    q: dict = {"user_id": user.user_id}
+    if audience == "kids":
+        q["audience"] = "kids"
+    elif audience == "adult":
+        q["audience"] = {"$ne": "kids"}
+    if favorite is not None:
+        q["favorite"] = True if favorite else {"$ne": True}
+    docs = await db.scripts.find(q, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return [Script(**d) for d in docs]
+
+
+@api_router.patch("/meditations/{script_id}/favorite", response_model=Script)
+async def set_favorite(script_id: str, body: FavoriteBody, request: Request):
+    user = await get_current_user(request)
+    res = await db.scripts.update_one({"id": script_id, "user_id": user.user_id}, {"$set": {"favorite": body.favorite}})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Not found")
+    doc = await db.scripts.find_one({"id": script_id}, {"_id": 0})
+    return Script(**doc)
 
 
 @api_router.get("/meditations/{script_id}", response_model=Script)

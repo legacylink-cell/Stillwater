@@ -51,7 +51,16 @@ export type Stats = {
   total_sessions: number;
   today_done: boolean;
 };
-export type Script = { id: string; mood: string; duration_min: number; title: string; content: string };
+export type Script = {
+  id: string;
+  mood: string;
+  duration_min: number;
+  title: string;
+  content: string;
+  audience?: "adult" | "kids";
+  favorite?: boolean;
+  created_at?: string;
+};
 
 export const tzOffset = () => -new Date().getTimezoneOffset();
 
