@@ -4,7 +4,12 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-aud
 let player: AudioPlayer | null = null;
 
 async function ensureAudioMode() {
-  await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: "doNotMix" });
+  await setAudioModeAsync({
+    playsInSilentMode: true,
+    allowsRecording: false,
+    interruptionMode: "doNotMix",
+    shouldPlayInBackground: true, // keeps a lullaby going with the screen locked (published builds)
+  });
 }
 
 export function getNarrator(): AudioPlayer | null {
@@ -56,9 +61,24 @@ let ambientLevel = 0.3;
 
 // Per-sound balance (rain is broadband noise, so it reads loudest).
 const SOUND_GAIN: Record<Exclude<Ambient, "off">, number> = { rain: 0.55, ocean: 0.8, lullaby: 1 };
-// Under a speaking voice the soundscape sits far back; on its own it can be a bit fuller.
-export const AMBIENT_UNDER_VOICE = 0.12;
-export const AMBIENT_ALONE = 0.35;
+// Slider value (0–1) → actual level. Under a voice the soundscape always sits far back.
+export const ambientLevelFor = (slider: number, underVoice: boolean) => slider * (underVoice ? 0.3 : 0.9);
+
+// ---------- Voice samples (voice picker) ----------
+let samplePlayer: AudioPlayer | null = null;
+
+export async function playSample(uri: string) {
+  stopSample();
+  await ensureAudioMode();
+  samplePlayer = createAudioPlayer({ uri });
+  samplePlayer.play();
+  return samplePlayer;
+}
+
+export function stopSample() {
+  release(samplePlayer);
+  samplePlayer = null;
+}
 
 function applyVolume() {
   if (ambientPlayer && ambientKind !== "off") ambientPlayer.volume = ambientLevel * SOUND_GAIN[ambientKind];

@@ -8,6 +8,7 @@ import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, type Script } from "@/src/api";
+import { KidsSky } from "@/src/components/kids-sky";
 import { Press } from "@/src/components/press";
 import { KIDS_FAVORITES_PATH, storySessionHref } from "@/src/kids";
 import { fonts, makeStyles, radius, spacing, useTheme, type ThemeColors } from "@/src/theme";
@@ -15,8 +16,8 @@ import { fonts, makeStyles, radius, spacing, useTheme, type ThemeColors } from "
 const ROUNDS = 5;
 const GAMES: Record<string, { name: string; inSec: number; outSec: number; inText: string; outText: string; color: keyof ThemeColors }> = {
   balloon: { name: "Balloon breaths", inSec: 3, outSec: 4, inText: "Breathe in… fill up your balloon!", outText: "Slowly let the air out…", color: "kidsBerry" },
-  snake: { name: "Snake breaths", inSec: 3, outSec: 5, inText: "Smell the pretty flower…", outText: "Hiss like a snake… sssss", color: "kidsSun" },
-  bee: { name: "Bumblebee breaths", inSec: 3, outSec: 5, inText: "Breathe in through your nose…", outText: "Hum like a sleepy bee… mmmm", color: "kidsSky" },
+  snake: { name: "Snake breaths", inSec: 3, outSec: 5, inText: "Smell the pretty flower…", outText: "Hiss like a snake… sssss", color: "kidsMint" },
+  bee: { name: "Bumblebee breaths", inSec: 3, outSec: 5, inText: "Breathe in through your nose…", outText: "Hum like a sleepy bee… mmmm", color: "kidsLilac" },
 };
 
 export default function KidsBreathing() {
@@ -86,6 +87,9 @@ export default function KidsBreathing() {
 
   return (
     <View style={styles.root} testID="kids-breathing-screen">
+      <View style={styles.skyWrap}>
+        <KidsSky moon={bedtime} />
+      </View>
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
         <Press testID="kids-breathing-close-button" style={styles.iconBtn} onPress={() => router.back()} accessibilityLabel="Close">
           <Feather name="x" size={22} color={colors.onSurface} />
@@ -164,21 +168,22 @@ export default function KidsBreathing() {
 }
 
 const useStyles = makeStyles((c) => ({
-  root: { flex: 1, backgroundColor: c.surface },
+  root: { flex: 1, backgroundColor: c.kidsCream },
+  skyWrap: { position: "absolute", top: 60, left: 0, right: 0, height: 200, opacity: 0.9 },
   top: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.lg },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  topTitle: { flex: 1, textAlign: "center", fontSize: 16, fontWeight: "600", color: c.onSurface },
+  topTitle: { flex: 1, textAlign: "center", fontSize: 18, fontFamily: fonts.kids, color: c.onSurface },
   stars: { flexDirection: "row", justifyContent: "center", gap: spacing.md, marginTop: spacing.xl },
   stage: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing["2xl"], paddingHorizontal: spacing.xl },
   balloon: { width: 220, height: 250, borderRadius: 125 },
   shine: { position: "absolute", top: 40, left: 46, width: 34, height: 52, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.45)" },
   string: { width: 2, height: 60, backgroundColor: c.borderStrong },
-  prompt: { fontFamily: fonts.display, fontSize: 24, lineHeight: 32, textAlign: "center", color: c.onSurface },
+  prompt: { fontFamily: fonts.kids, fontSize: 26, lineHeight: 34, textAlign: "center", color: c.onSurface },
   doneOrb: { width: 140, height: 140, borderRadius: 70, alignItems: "center", justifyContent: "center" },
-  doneTitle: { fontFamily: fonts.display, fontSize: 34, color: c.onSurface },
+  doneTitle: { fontFamily: fonts.kids, fontSize: 36, color: c.onSurface },
   doneSub: { fontSize: 16, color: c.onSurfaceSecondary },
   btn: { height: 60, borderRadius: radius.pill, backgroundColor: c.brandPrimary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
-  btnText: { color: c.onBrandPrimary, fontSize: 18, fontWeight: "700" },
+  btnText: { color: c.onBrandPrimary, fontSize: 19, fontFamily: fonts.kids },
   ghost: { height: 52, borderRadius: radius.pill, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
-  ghostText: { color: c.onSurface, fontSize: 16, fontWeight: "600" },
+  ghostText: { color: c.onSurface, fontSize: 17, fontFamily: fonts.kids },
 }));

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, streamMeditation, type Script } from "@/src/api";
 import { Press } from "@/src/components/press";
 import { useSubscription } from "@/src/revenuecat";
+import { usePrefs } from "@/src/prefs";
 import { storage } from "@/src/utils/storage";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -23,6 +24,7 @@ export default function Generate() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isSubscribed } = useSubscription();
+  const prefs = usePrefs();
   const { audience, preset } = useLocalSearchParams<{ audience?: string; preset?: string }>();
   const kids = audience === "kids";
   const bedtime = kids && preset === "bedtime";
@@ -52,7 +54,7 @@ export default function Generate() {
       );
       setScript(s);
       // Premium: start recording the narrator's voice right away so it's ready by the time the session opens.
-      if (isSubscribed) api(`/meditations/${s.id}/audio`, { method: "POST" }).catch(() => {});
+      if (isSubscribed) api(`/meditations/${s.id}/audio?voice=${prefs.voice}`, { method: "POST" }).catch(() => {});
       if (kids && n.trim()) storage.setItem("kids_note", n.trim());
       if (bedtime) setTimeout(() => begin(s, m), 1200);
     } catch (e: any) {

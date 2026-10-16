@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, LogBox, StyleSheet, View } from "react-native";
@@ -8,6 +9,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AuthProvider, useAuth } from "@/src/auth";
 import { ErrorBoundary } from "@/src/components/error-boundary";
 import { queryClient } from "@/src/query-client";
+import { PrefsProvider } from "@/src/prefs";
 import { initializeRevenueCat, SubscriptionProvider } from "@/src/revenuecat";
 import { useTheme } from "@/src/theme";
 
@@ -38,6 +40,7 @@ function RootNav() {
         <Stack.Screen name="profile" />
         <Stack.Screen name="paywall" options={{ presentation: "modal" }} />
         <Stack.Screen name="kids-breathing" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
+        <Stack.Screen name="voices" />
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" />
@@ -47,6 +50,8 @@ function RootNav() {
 }
 
 export default function RootLayout() {
+  // Kids font loads in the background; text falls back to the system font until ready.
+  useFonts({ Fredoka: require("../assets/fonts/Fredoka-SemiBold.ttf") });
   return (
     <GestureHandlerRootView style={styles.root}>
       <ErrorBoundary>
@@ -54,8 +59,10 @@ export default function RootLayout() {
           <KeyboardProvider>
             <AuthProvider>
               <SubscriptionProvider>
-                <StatusBar style="dark" />
-                <RootNav />
+                <PrefsProvider>
+                  <StatusBar style="dark" />
+                  <RootNav />
+                </PrefsProvider>
               </SubscriptionProvider>
             </AuthProvider>
           </KeyboardProvider>

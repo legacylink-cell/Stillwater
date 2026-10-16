@@ -42,6 +42,13 @@ const light = {
   onKidsSky: "#2C2A28",
   kidsBerry: "#E3A59B",
   onKidsBerry: "#2C2A28",
+  kidsMint: "#BFE3CF",
+  onKidsMint: "#2C2A28",
+  kidsLilac: "#D8CDEF",
+  onKidsLilac: "#2C2A28",
+  kidsNight: "#3D4A6D",
+  onKidsNight: "#FFF7E6",
+  kidsCream: "#FFF4DE",
 
   border: "#E2DCD1",
   borderStrong: "#C8BEB2",
@@ -54,6 +61,7 @@ export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, "2xl": 32, "3xl":
 export const radius = { sm: 6, md: 12, lg: 20, pill: 999 };
 export const fonts = {
   display: Platform.select({ ios: "Georgia", android: "serif", default: "Georgia, serif" }) as string,
+  kids: "Fredoka", // chunky, friendly; loaded in app/_layout.tsx
 };
 
 export const defaultScheme = "light" satisfies ColorScheme;

@@ -8,10 +8,10 @@ import { ActivityIndicator, AppState, BackHandler, Platform, ScrollView, Text, V
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import Slider from "@react-native-community/slider";
 import { api, type Script } from "@/src/api";
 import {
-  AMBIENT_ALONE,
-  AMBIENT_UNDER_VOICE,
+  ambientLevelFor,
   AMBIENTS,
   type Ambient,
   setAmbientLevel,
@@ -24,10 +24,13 @@ import {
   stopNarration,
 } from "@/src/audio";
 import { useSubscription } from "@/src/revenuecat";
+import { usePrefs } from "@/src/prefs";
 import { Press } from "@/src/components/press";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
+const SLEEP_OPTIONS = [5, 15, 30];
+const SLEEP_FADE_SEC = 45;
 
 export default function Session() {
   const styles = useStyles();
@@ -45,6 +48,18 @@ export default function Session() {
     ambient?: string;
   }>();
   const { isSubscribed, isLoading: subLoading } = useSubscription();
+  const prefs = usePrefs();
+  const [bg, setBg] = useState(prefs.bgVolume);
+  useEffect(() => {
+    if (prefs.loaded) setBg(prefs.bgVolume);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.loaded]);
+  const kids = params.audience === "kids";
+  const [sleep, setSleep] = useState<null | { endAt: number; min: number }>(null);
+  const [sleepLeft, setSleepLeft] = useState(0);
+  const [sleepEnded, setSleepEnded] = useState(false);
+  const sleepRef = useRef(false);
+  sleepRef.current = !!sleep;
   const baseTotal = Math.max(1, parseInt(params.minutes ?? "5", 10)) * 60;
   const [total, setTotal] = useState(baseTotal);
 
@@ -67,6 +82,8 @@ export default function Session() {
   );
   const runningRef = useRef(false);
   runningRef.current = running;
+  const ambientRef = useRef<Ambient>(ambient);
+  ambientRef.current = ambient;
 
   // Load the chosen soundscape; it starts with the timer.
   useEffect(() => {
@@ -75,10 +92,12 @@ export default function Session() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep the soundscape well beneath the narrator whenever she's speaking.
+  // Keep the soundscape well beneath the narrator whenever she's speaking; the slider sets the level.
+  const underVoice = voice !== "off" && voice !== "locked" && voice !== "error" && !muted;
   useEffect(() => {
-    setAmbientLevel(voice !== "off" && voice !== "locked" && voice !== "error" && !muted ? AMBIENT_UNDER_VOICE : AMBIENT_ALONE);
-  }, [voice, muted]);
+    if (sleepRef.current) return; // the sleep timer controls volume while fading
+    setAmbientLevel(ambientLevelFor(bg, underVoice));
+  }, [underVoice, bg]);
 
   const chooseAmbient = (k: Ambient) => {
     setAmbientState(k);
@@ -100,7 +119,7 @@ export default function Session() {
     const req = ++voiceReq.current;
     setVoice("loading");
     try {
-      const { url } = await api<{ url: string }>(`/meditations/${params.scriptId}/audio`, { method: "POST" });
+      const { url } = await api<{ url: string }>(`/meditations/${params.scriptId}/audio?voice=${prefs.voice}`, { method: "POST" });
       if (req !== voiceReq.current) return;
       await prepareNarration(`${process.env.EXPO_PUBLIC_BACKEND_URL}${url}`);
       setVoice("ready");
@@ -108,11 +127,11 @@ export default function Session() {
       console.warn("[narration] failed to prepare voice", e);
       if (req === voiceReq.current) setVoice("error");
     }
-  }, [params.scriptId]);
+  }, [params.scriptId, prefs.voice]);
 
   // Voice narration is a Premium feature.
   useEffect(() => {
-    if (!params.scriptId || subLoading) return;
+    if (!params.scriptId || subLoading || !prefs.loaded) return;
     if (!isSubscribed) {
       setVoice((v) => (v === "off" ? v : "locked"));
       return;
@@ -122,7 +141,7 @@ export default function Session() {
       voiceReq.current++;
       stopNarration();
     };
-  }, [loadVoice, isSubscribed, subLoading, params.scriptId]);
+  }, [loadVoice, isSubscribed, subLoading, params.scriptId, prefs.loaded]);
 
   // Stretch the session so the narrator always gets to finish.
   useEffect(() => {
@@ -144,7 +163,7 @@ export default function Session() {
   // Pause everything when the app goes to the background.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (st) => {
-      if (st !== "active") {
+      if (st !== "active" && !sleepRef.current) {
         setRunning(false);
         pauseAmbient();
         if (voice === "ready") getNarrator()?.pause();
@@ -164,17 +183,55 @@ export default function Session() {
     return () => sub.remove();
   }, [router]);
 
+  // Sleep timer: after a kids story, the lullaby keeps playing, then fades out softly.
+  const startSleep = (min: number) => {
+    setSleepEnded(false);
+    setSleep({ endAt: Date.now() + min * 60000, min });
+    setSleepLeft(min * 60);
+    setAmbientLevel(ambientLevelFor(bg, false));
+    playAmbient();
+  };
+
+  const chooseSleep = (min: number) => {
+    prefs.update({ sleepMin: min });
+    if (ambientRef.current !== "off") {
+      if (sleepEnded) setAmbient(ambientRef.current, true);
+      startSleep(min);
+    }
+  };
+
+  const stopSleep = () => {
+    stopAmbient();
+    setSleep(null);
+    setSleepEnded(true);
+  };
+
+  useEffect(() => {
+    if (!sleep) return;
+    const base = ambientLevelFor(bg, false);
+    const t = setInterval(() => {
+      const left = Math.max(0, Math.round((sleep.endAt - Date.now()) / 1000));
+      setSleepLeft(left);
+      if (left <= SLEEP_FADE_SEC) setAmbientLevel(base * (left / SLEEP_FADE_SEC));
+      if (left <= 0) stopSleep();
+    }, 1000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sleep]);
+
   const finish = async (secs: number) => {
     if (finished.current) return;
     finished.current = true;
     setRunning(false);
     stopNarration();
-    stopAmbient();
+    const keepLullaby = kids && ambientRef.current !== "off" && secs >= 30;
+    if (!keepLullaby) stopAmbient();
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (secs < 30) {
       router.back();
       return;
     }
+    if (keepLullaby) startSleep(prefs.sleepMin);
     try {
       await api("/sessions", {
         method: "POST",
@@ -230,6 +287,49 @@ export default function Session() {
 
   const remaining = total - spent;
   const progress = spent / total;
+
+  if (done && kids && (sleep || sleepEnded)) {
+    return (
+      <View style={[styles.root, styles.night, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xl }]} testID="sleep-timer-screen">
+        <Animated.View entering={FadeIn.duration(900)} style={styles.sleepBox}>
+          <View style={styles.sleepMoon}>
+            <Feather name="moon" size={36} color={colors.onKidsSun} />
+          </View>
+          <Text style={styles.sleepTitle}>Sweet dreams</Text>
+          <Text style={styles.sleepSub} testID="sleep-timer-status">
+            {sleep
+              ? `The lullaby will gently fade out in ${fmt(sleepLeft)}`
+              : "The lullaby has faded out. Goodnight."}
+          </Text>
+          <View style={styles.sleepChips}>
+            {SLEEP_OPTIONS.map((m) => {
+              const active = (sleep?.min ?? prefs.sleepMin) === m;
+              return (
+                <Press
+                  key={m}
+                  testID={`sleep-timer-${m}`}
+                  style={[styles.sleepChip, active && styles.sleepChipActive]}
+                  onPress={() => chooseSleep(m)}
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.sleepChipText, active && { color: colors.onKidsSun }]}>{m} min</Text>
+                </Press>
+              );
+            })}
+          </View>
+          {sleep ? (
+            <Press testID="sleep-timer-stop-button" style={styles.sleepGhost} onPress={stopSleep}>
+              <Text style={styles.sleepGhostText}>Stop the lullaby now</Text>
+            </Press>
+          ) : null}
+          <Press testID="session-done-button" style={styles.sleepPrimary} onPress={() => router.back()}>
+            <Text style={styles.sleepPrimaryText}>Done</Text>
+          </Press>
+          <Text style={styles.sleepNote}>Saved to your journey · {Math.round(done.secs / 60) || 1} min</Text>
+        </Animated.View>
+      </View>
+    );
+  }
 
   if (done) {
     return (
@@ -366,6 +466,27 @@ export default function Session() {
         </ScrollView>
       </View>
 
+      {ambient !== "off" ? (
+        <View style={styles.volRow} testID="ambient-volume-row">
+          <Feather name="volume" size={16} color={colors.muted} />
+          <Slider
+            testID="ambient-volume-slider"
+            style={styles.slider}
+            minimumValue={0}
+            maximumValue={1}
+            step={0.05}
+            value={bg}
+            onValueChange={setBg}
+            onSlidingComplete={(v: number) => prefs.update({ bgVolume: v })}
+            minimumTrackTintColor={colors.brandPrimary}
+            maximumTrackTintColor={colors.borderStrong}
+            thumbTintColor={colors.brandPrimary}
+            accessibilityLabel="Background sound volume"
+          />
+          <Feather name="volume-2" size={16} color={colors.muted} />
+        </View>
+      ) : null}
+
       <View style={[styles.controls, { paddingBottom: insets.bottom + spacing.xl }]}>
         <Press
           testID="session-play-pause-button"
@@ -409,6 +530,22 @@ const useStyles = makeStyles((c) => ({
   },
   ambChipActive: { backgroundColor: c.surfaceInverse, borderColor: c.surfaceInverse },
   ambText: { fontSize: 13, fontWeight: "600", color: c.onSurfaceSecondary },
+  volRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xl, height: 44 },
+  slider: { flex: 1, height: 40 },
+  night: { backgroundColor: c.kidsNight, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.xl },
+  sleepBox: { alignItems: "center", gap: spacing.md, width: "100%" },
+  sleepMoon: { width: 88, height: 88, borderRadius: 44, backgroundColor: c.kidsSun, alignItems: "center", justifyContent: "center", marginBottom: spacing.md },
+  sleepTitle: { fontFamily: fonts.kids, fontSize: 34, color: c.onKidsNight },
+  sleepSub: { fontSize: 16, color: c.onKidsNight, opacity: 0.85, textAlign: "center", lineHeight: 24 },
+  sleepChips: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg, marginBottom: spacing.md },
+  sleepChip: { flexShrink: 0, height: 40, paddingHorizontal: spacing.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: c.onKidsNight, justifyContent: "center" },
+  sleepChipActive: { backgroundColor: c.kidsSun, borderColor: c.kidsSun },
+  sleepChipText: { fontSize: 14, fontWeight: "600", color: c.onKidsNight },
+  sleepGhost: { height: 44, justifyContent: "center" },
+  sleepGhostText: { color: c.onKidsNight, fontSize: 14, fontWeight: "600", opacity: 0.85 },
+  sleepPrimary: { alignSelf: "stretch", height: 56, borderRadius: radius.pill, backgroundColor: c.onKidsNight, alignItems: "center", justifyContent: "center" },
+  sleepPrimaryText: { color: c.kidsNight, fontSize: 16, fontWeight: "700" },
+  sleepNote: { fontSize: 12, color: c.onKidsNight, opacity: 0.6 },
   voiceBar: {
     flexDirection: "row",
     alignItems: "center",

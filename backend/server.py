@@ -332,14 +332,14 @@ TTS_VOICE = "shimmer"
 TTS_VERSION = 2  # bump to re-record cached narrations with new voice settings
 TTS_SR = 24000  # OpenAI "pcm" output: 24 kHz, 16-bit, mono
 TTS_INSTRUCTIONS = (
-    "Voice: a soft, breathy, intimate female voice, close to a gentle whisper, as if guiding someone lying down "
+    "Voice: a soft, breathy, intimate voice, close to a gentle whisper, as if guiding someone lying down "
     "with their eyes closed. Pace: very slow and unhurried, lingering on each word, letting every phrase trail off "
     "gently. Tone: deeply calm, warm, nurturing and soothing. Slightly lower pitch, softened consonants, relaxed "
     "breathing between words. Do NOT sound like you are reading aloud, narrating or presenting; no upbeat "
     "intonation, no emphasis, no energy."
 )
 TTS_KIDS_INSTRUCTIONS = (
-    "Voice: a soft, warm, tender female voice, like a loving parent whispering a bedtime story beside a sleepy "
+    "Voice: a soft, warm, tender voice, like a loving parent whispering a bedtime story beside a sleepy "
     "child. Pace: very slow and unhurried, lingering on words and letting phrases trail off. Tone: gentle, cozy, "
     "with a quiet smile and soft wonder. Do NOT sound like reading aloud or performing; never loud, bright or excited."
 )
@@ -386,22 +386,23 @@ def encode_mp3(pcm: bytes) -> bytes:
     return bytes(enc.encode(pcm)) + bytes(enc.flush())
 
 
-async def synthesize(text: str, instructions: str) -> bytes:
+async def synthesize(text: str, instructions: str, voice: str = TTS_VOICE) -> bytes:
     """Record each phrase separately, then stitch with real silences for a slow, meditative pace."""
     tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
     sem = asyncio.Semaphore(5)
     phrases = split_phrases(text)
+    fallback_voice = VOICES[voice]["fallback"]
 
     async def one(phrase: str) -> bytes:
         async with sem:
             try:
                 return await asyncio.wait_for(
-                    tts.generate_speech(text=phrase, model=TTS_MODEL, voice=TTS_VOICE,
+                    tts.generate_speech(text=phrase, model=TTS_MODEL, voice=voice,
                                         instructions=instructions, response_format="pcm"), timeout=90)
             except Exception:  # noqa: BLE001
                 logger.exception("primary TTS failed, using fallback")
                 return await asyncio.wait_for(
-                    tts.generate_speech(text=phrase, model=TTS_FALLBACK[0], voice=TTS_FALLBACK[1],
+                    tts.generate_speech(text=phrase, model=TTS_FALLBACK[0], voice=fallback_voice,
                                         speed=0.85, response_format="pcm"), timeout=90)
 
     clips = await asyncio.gather(*(one(p) for p, _ in phrases))
@@ -411,43 +412,84 @@ async def synthesize(text: str, instructions: str) -> bytes:
     return encode_mp3(bytes(pcm))
 
 
+# Calm guide voices users can choose from (gpt-4o-mini-tts voices; fallback = tts-1 voice).
+VOICES = {
+    "shimmer": {"name": "Shimmer", "fallback": "shimmer"},
+    "sage": {"name": "Sage", "fallback": "nova"},
+    "coral": {"name": "Coral", "fallback": "shimmer"},
+    "ash": {"name": "Ash", "fallback": "onyx"},
+    "onyx": {"name": "Onyx", "fallback": "onyx"},
+}
+VoiceId = Literal["shimmer", "sage", "coral", "ash", "onyx"]
+SAMPLE_TEXT = "Hello... I'm here with you... Let's take one slow breath in... and gently let it go."
+
+
+def audio_fields(voice: str) -> tuple:
+    # Shimmer keeps the original field names so existing recordings stay valid.
+    if voice == "shimmer":
+        return "audio_file_id", "audio_version"
+    return f"audio_{voice}_id", f"audio_{voice}_version"
+
+
 @api_router.post("/meditations/{script_id}/audio")
-async def script_audio(script_id: str, request: Request):
+async def script_audio(script_id: str, request: Request, voice: VoiceId = "shimmer"):
     user = await get_current_user(request)
     doc = await db.scripts.find_one({"id": script_id, "user_id": user.user_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Not found")
-    lock = tts_locks.setdefault(script_id, asyncio.Lock())
+    id_field, ver_field = audio_fields(voice)
+    key = f"{script_id}:{voice}"
+    lock = tts_locks.setdefault(key, asyncio.Lock())
     async with lock:
         doc = await db.scripts.find_one(
-            {"id": script_id}, {"_id": 0, "audio_file_id": 1, "audio_version": 1, "title": 1, "content": 1, "audience": 1})
-        if not doc.get("audio_file_id") or doc.get("audio_version") != TTS_VERSION:
+            {"id": script_id}, {"_id": 0, id_field: 1, ver_field: 1, "title": 1, "content": 1, "audience": 1})
+        if not doc.get(id_field) or doc.get(ver_field) != TTS_VERSION:
             instructions = TTS_KIDS_INSTRUCTIONS if doc.get("audience") == "kids" else TTS_INSTRUCTIONS
             try:
-                audio = await synthesize(clean_for_tts(f"{doc['title']}.\n\n{doc['content']}"), instructions)
+                audio = await synthesize(clean_for_tts(f"{doc['title']}.\n\n{doc['content']}"), instructions, voice)
             except Exception:  # noqa: BLE001
-                logger.exception("TTS failed for %s", script_id)
+                logger.exception("TTS failed for %s", key)
                 raise HTTPException(status_code=502, detail="Voice generation failed")
-            file_id = await audio_fs.upload_from_stream(f"{script_id}.mp3", audio)
-            old = doc.get("audio_file_id")
-            await db.scripts.update_one({"id": script_id}, {"$set": {"audio_file_id": str(file_id), "audio_version": TTS_VERSION}})
+            file_id = await audio_fs.upload_from_stream(f"{script_id}_{voice}.mp3", audio)
+            old = doc.get(id_field)
+            await db.scripts.update_one({"id": script_id}, {"$set": {id_field: str(file_id), ver_field: TTS_VERSION}})
             if old:
                 try:
                     await audio_fs.delete(ObjectId(old))
                 except Exception:  # noqa: BLE001
                     pass
-    tts_locks.pop(script_id, None)
-    return {"url": f"/api/audio/{script_id}.mp3"}
+    tts_locks.pop(key, None)
+    return {"url": f"/api/audio/{script_id}.mp3?voice={voice}"}
 
 
 @api_router.get("/audio/{script_id}.mp3")
-async def get_audio(script_id: str):
-    doc = await db.scripts.find_one({"id": script_id}, {"_id": 0, "audio_file_id": 1})
-    if not doc or not doc.get("audio_file_id"):
+async def get_audio(script_id: str, voice: VoiceId = "shimmer"):
+    id_field, _ = audio_fields(voice)
+    doc = await db.scripts.find_one({"id": script_id}, {"_id": 0, id_field: 1})
+    if not doc or not doc.get(id_field):
         raise HTTPException(status_code=404, detail="Audio not found")
-    stream = await audio_fs.open_download_stream(ObjectId(doc["audio_file_id"]))
+    stream = await audio_fs.open_download_stream(ObjectId(doc[id_field]))
     data = await stream.read()
     return Response(content=data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000"})
+
+
+@api_router.get("/voices/{voice}/sample.mp3")
+async def voice_sample(voice: VoiceId):
+    lock = tts_locks.setdefault(f"sample:{voice}", asyncio.Lock())
+    async with lock:
+        doc = await db.voice_samples.find_one({"voice": voice, "version": TTS_VERSION}, {"_id": 0})
+        if not doc:
+            try:
+                audio = await synthesize(SAMPLE_TEXT, TTS_INSTRUCTIONS, voice)
+            except Exception:  # noqa: BLE001
+                logger.exception("sample TTS failed for %s", voice)
+                raise HTTPException(status_code=502, detail="Voice sample failed")
+            file_id = await audio_fs.upload_from_stream(f"sample_{voice}.mp3", audio)
+            doc = {"voice": voice, "version": TTS_VERSION, "file_id": str(file_id)}
+            await db.voice_samples.update_one({"voice": voice}, {"$set": doc}, upsert=True)
+    stream = await audio_fs.open_download_stream(ObjectId(doc["file_id"]))
+    data = await stream.read()
+    return Response(content=data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @api_router.get("/")

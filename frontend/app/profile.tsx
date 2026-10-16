@@ -10,6 +10,8 @@ import { api, tzOffset, type Stats } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
 import { previewUnlockAvailable, useSubscription } from "@/src/revenuecat";
+import { usePrefs } from "@/src/prefs";
+import { voiceName } from "@/src/voices";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function Profile() {
@@ -19,6 +21,7 @@ export default function Profile() {
   const router = useRouter();
   const { user, signOut } = useAuth();
   const { hasEntitlement, previewUnlocked, setPreviewUnlock } = useSubscription();
+  const prefs = usePrefs();
   const [busy, setBusy] = useState(false);
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
 
@@ -56,6 +59,34 @@ export default function Profile() {
               <Text style={styles.rowValue} numberOfLines={1} testID={`profile-row-${icon}`}>{value}</Text>
             </View>
           ))}
+        </View>
+        <Text style={styles.section}>Sound & voice</Text>
+        <View style={[styles.list, { marginTop: 0 }]}>
+          <Press testID="profile-voice-row" style={styles.row} onPress={() => router.push("/voices")}>
+            <Feather name="mic" size={18} color={colors.brandPrimary} />
+            <Text style={styles.rowLabel}>Guide voice</Text>
+            <Text style={styles.rowValue} testID="profile-voice-value">{voiceName(prefs.voice)}</Text>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
+          </Press>
+          <View style={[styles.row, styles.rowBorder]}>
+            <Feather name="moon" size={18} color={colors.brandPrimary} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>Lullaby sleep timer</Text>
+            <View style={{ flexDirection: "row", gap: spacing.xs }}>
+              {[5, 15, 30].map((m) => {
+                const active = prefs.sleepMin === m;
+                return (
+                  <Press
+                    key={m}
+                    testID={`profile-sleep-${m}`}
+                    style={[styles.miniChip, active && styles.miniChipActive]}
+                    onPress={() => prefs.update({ sleepMin: m })}
+                  >
+                    <Text style={[styles.miniChipText, active && { color: colors.onSurfaceInverse }]}>{m}m</Text>
+                  </Press>
+                );
+              })}
+            </View>
+          </View>
         </View>
         <Press testID="profile-premium-row" style={styles.premium} onPress={() => router.push("/paywall")}>
           <Feather name="feather" size={18} color={colors.onBrandPrimary} />
@@ -111,6 +142,10 @@ export default function Profile() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
+  section: { fontSize: 13, fontWeight: "600", color: c.muted, marginTop: spacing.xl, marginBottom: spacing.sm, letterSpacing: 0.4 },
+  miniChip: { flexShrink: 0, height: 32, minWidth: 40, paddingHorizontal: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+  miniChipActive: { backgroundColor: c.surfaceInverse, borderColor: c.surfaceInverse },
+  miniChipText: { fontSize: 12, fontWeight: "600", color: c.onSurfaceSecondary },
   back: { width: 44, height: 44, justifyContent: "center", marginLeft: -spacing.sm, marginBottom: spacing.sm },
   premium: {
     marginTop: spacing.lg,
