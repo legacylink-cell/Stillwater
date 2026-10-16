@@ -127,7 +127,9 @@ export default function Session() {
   // Stretch the session so the narrator always gets to finish.
   useEffect(() => {
     if (voice !== "ready") return;
-    const sub = getNarrator().addListener("playbackStatusUpdate", (s) => {
+    const p = getNarrator();
+    if (!p) return;
+    const sub = p.addListener("playbackStatusUpdate", (s) => {
       if (s.isLoaded && s.duration > 0) setTotal(Math.max(baseTotal, Math.ceil(s.duration) + 5));
     });
     return () => sub.remove();
@@ -145,7 +147,7 @@ export default function Session() {
       if (st !== "active") {
         setRunning(false);
         pauseAmbient();
-        if (voice === "ready") getNarrator().pause();
+        if (voice === "ready") getNarrator()?.pause();
       }
     });
     return () => sub.remove();
@@ -208,10 +210,10 @@ export default function Session() {
     if (!running) {
       anchor.current = { at: Date.now(), base: spent };
       if (Platform.OS !== "web" && spent === 0) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      if (voice === "ready") getNarrator().play();
+      if (voice === "ready") getNarrator()?.play();
       playAmbient();
     } else {
-      if (voice === "ready") getNarrator().pause();
+      if (voice === "ready") getNarrator()?.pause();
       pauseAmbient();
     }
     setRunning((r) => !r);
@@ -219,7 +221,8 @@ export default function Session() {
 
   const toggleMute = () => {
     const next = !muted;
-    getNarrator().muted = next;
+    const p = getNarrator();
+    if (p) p.muted = next;
     setMuted(next);
   };
 

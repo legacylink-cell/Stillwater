@@ -35,6 +35,8 @@
 
 - Softer meditation voice + quieter background (Jun 2026): TTS voice "shimmer" with soft/breathy/very slow instructions; each phrase recorded separately and stitched with real silences (1.8s phrase, 3.2s paragraph) → MP3 via lameenc; TTS_VERSION=2 re-records old narrations. Ambient sits far below the voice (rain ≈7% volume under voice, ~19% alone) (iteration_7 passed)
 
+- iOS audio crash fix (Jun 2026): removed replace(null) (iOS rejects null AudioSource); players released with pause()+remove() and recreated per source (iteration_8 passed)
+
 ## Backlog
 - P0 (user, store side): App Store Connect subscription products + RevenueCat store credentials for real purchases
 - P1: free trial (e.g. 7 days) on the subscription

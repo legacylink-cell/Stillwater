@@ -7,25 +7,32 @@ async function ensureAudioMode() {
   await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: "doNotMix" });
 }
 
-export function getNarrator(): AudioPlayer {
-  if (!player) player = createAudioPlayer(null);
+export function getNarrator(): AudioPlayer | null {
   return player;
 }
 
 export async function prepareNarration(uri: string) {
   await ensureAudioMode();
-  const p = getNarrator();
-  p.pause();
-  p.replace({ uri });
-  p.muted = false;
-  p.volume = 1;
-  return p;
+  stopNarration();
+  player = createAudioPlayer({ uri });
+  player.volume = 1;
+  return player;
+}
+
+// Fully release a player. Never use replace(null): iOS rejects a null AudioSource and crashes.
+function release(p: AudioPlayer | null) {
+  if (!p) return;
+  try {
+    p.pause();
+    p.remove();
+  } catch (e) {
+    console.warn("[audio] release failed", e);
+  }
 }
 
 export function stopNarration() {
-  if (!player) return;
-  player.pause();
-  player.replace(null);
+  release(player);
+  player = null;
 }
 
 // ---------- Ambient soundscapes (bundled, loop under the voice) ----------
@@ -63,15 +70,12 @@ export function setAmbientLevel(level: number) {
 }
 
 export async function setAmbient(kind: Ambient, play: boolean) {
-  if (!ambientPlayer) ambientPlayer = createAudioPlayer(null);
-  ambientPlayer.pause();
+  stopAmbient();
   ambientKind = kind;
-  if (kind === "off") {
-    ambientPlayer.replace(null);
-    return;
-  }
+  if (kind === "off") return;
   await ensureAudioMode();
-  ambientPlayer.replace(SOUNDS[kind]);
+  if (ambientKind !== kind) return; // changed again while waiting
+  ambientPlayer = createAudioPlayer(SOUNDS[kind]);
   ambientPlayer.loop = true;
   applyVolume();
   if (play) ambientPlayer.play();
@@ -86,8 +90,7 @@ export function pauseAmbient() {
 }
 
 export function stopAmbient() {
-  if (!ambientPlayer) return;
-  ambientPlayer.pause();
-  ambientPlayer.replace(null);
+  release(ambientPlayer);
+  ambientPlayer = null;
   ambientKind = "off";
 }
