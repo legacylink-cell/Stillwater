@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, tzOffset, type Stats } from "@/src/api";
 import { useAuth } from "@/src/auth";
+import { contactSupport, openLink, PRIVACY_URL, TERMS_URL } from "@/src/legal";
 import { Press } from "@/src/components/press";
 import { previewUnlockAvailable, useSubscription } from "@/src/revenuecat";
 import { usePrefs } from "@/src/prefs";
@@ -124,6 +125,20 @@ export default function Profile() {
           </View>
           <Feather name="chevron-right" size={20} color={colors.onBrandPrimary} />
         </Press>
+        <Text style={styles.section}>Help & legal</Text>
+        <View style={[styles.list, { marginTop: 0 }]}>
+          {([
+            ["help-circle", "Contact support", "profile-support-row", contactSupport],
+            ["shield", "Privacy Policy", "profile-privacy-row", () => openLink(PRIVACY_URL)],
+            ["file-text", "Terms of Use", "profile-terms-row", () => openLink(TERMS_URL)],
+          ] as const).map(([icon, label, id, onPress], i) => (
+            <Press key={id} testID={id} style={[styles.row, i > 0 && styles.rowBorder]} onPress={onPress}>
+              <Feather name={icon} size={18} color={colors.brandPrimary} />
+              <Text style={[styles.rowLabel, { flex: 1 }]}>{label}</Text>
+              <Feather name="chevron-right" size={18} color={colors.muted} />
+            </Press>
+          ))}
+        </View>
         {previewUnlockAvailable ? (
           <View style={styles.devBox} testID="preview-unlock-box">
             <View style={{ flex: 1 }}>

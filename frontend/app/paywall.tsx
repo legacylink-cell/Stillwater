@@ -7,6 +7,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Press } from "@/src/components/press";
+import { APPLE_EULA_URL, openLink, PRIVACY_URL, TERMS_URL } from "@/src/legal";
 import { isTestStore, useSubscription } from "@/src/revenuecat";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -186,6 +187,19 @@ export default function Paywall() {
             ? `Free during your ${selectedTrial}, then ${selected.product.priceString} per ${selected.packageType === "ANNUAL" ? "year" : "month"}. Cancel anytime before it ends in your App Store settings.`
             : "Renews automatically. Cancel anytime in your App Store settings."}
         </Text>
+        <View style={styles.links}>
+          <Press testID="paywall-eula-link" style={styles.link} onPress={() => openLink(APPLE_EULA_URL)}>
+            <Text style={styles.linkText}>Terms of Use (EULA)</Text>
+          </Press>
+          <Text style={styles.legal}>·</Text>
+          <Press testID="paywall-privacy-link" style={styles.link} onPress={() => openLink(PRIVACY_URL)}>
+            <Text style={styles.linkText}>Privacy Policy</Text>
+          </Press>
+          <Text style={styles.legal}>·</Text>
+          <Press testID="paywall-terms-link" style={styles.link} onPress={() => openLink(TERMS_URL)}>
+            <Text style={styles.linkText}>Terms</Text>
+          </Press>
+        </View>
       </View>
 
       <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => setConfirm(false)}>
@@ -257,6 +271,9 @@ const useStyles = makeStyles((c) => ({
   secondary: { height: 44, alignItems: "center", justifyContent: "center" },
   secondaryText: { color: c.onSurfaceSecondary, fontSize: 14, fontWeight: "600" },
   legal: { fontSize: 11, color: c.muted, textAlign: "center", lineHeight: 16 },
+  links: { flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap" },
+  link: { minHeight: 44, paddingHorizontal: spacing.sm, justifyContent: "center" },
+  linkText: { fontSize: 12, fontWeight: "600", color: c.onSurfaceSecondary, textDecorationLine: "underline" },
   backdrop: { flex: 1, backgroundColor: "rgba(20,20,18,0.45)", justifyContent: "flex-end" },
   sheet: { backgroundColor: c.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.xl, paddingBottom: spacing["2xl"], gap: spacing.md },
   sheetTitle: { fontFamily: fonts.display, fontSize: 22, color: c.onSurface },

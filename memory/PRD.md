@@ -51,3 +51,10 @@
 - P2: premium subscription for unlimited AI meditations (RevenueCat)
 - P2: AI voice narration of scripts (OpenAI TTS)
 - P2: saved favourite meditations
+
+## App Store readiness (June 2026)
+- ios.config.usesNonExemptEncryption=false in app.json
+- Profile "Help & legal": Contact support (mailto), Privacy Policy, Terms of Use
+- Paywall links: Apple EULA, Privacy Policy, Terms
+- Backend hosts /api/legal/privacy and /api/legal/terms (HTML). Support email + URLs in frontend/src/legal.ts and backend SUPPORT_EMAIL
+- Remaining blocker: in-app account deletion (Apple 5.1.1(v))

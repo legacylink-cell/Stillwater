@@ -11,6 +11,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.stillwater.meditation",
       "usesAppleSignIn": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSFaceIDUsageDescription": "Unlock Stillwater quickly and privately with Face ID"
       }

@@ -1,5 +1,5 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response
-from fastapi.responses import StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 import asyncio
 import re
 import secrets
@@ -574,6 +574,55 @@ async def voice_sample(voice: VoiceId):
 @api_router.get("/")
 async def root():
     return {"message": "Stillwater API"}
+
+
+SUPPORT_EMAIL = "moh_abouzeid@hotmail.com"
+
+LEGAL_PAGES = {
+    "privacy": ("Privacy Policy", f"""
+<p>Stillwater ("we") helps you meditate, breathe and wind down. This policy explains what we collect and why.</p>
+<h2>What we collect</h2>
+<ul>
+<li><b>Account details</b>: your name and email address, or the details Apple shares when you use Sign in with Apple.</li>
+<li><b>Practice data</b>: the moods you choose, meditations and stories you create, your sessions, streaks, favorites and settings such as voice and sound volume.</li>
+<li><b>Purchases</b>: if you subscribe, Apple handles payment. We only receive your subscription status, through our subscription provider RevenueCat.</li>
+</ul>
+<h2>How we use it</h2>
+<p>We use your data only to run the app: to sign you in, create personalized meditations and bedtime stories, play narration, and show your history. Your mood and request text are sent to trusted AI service providers to write scripts and generate narration audio. We do not sell your data and we do not use it for advertising or tracking.</p>
+<h2>Children</h2>
+<p>The Kids area is meant to be used by a parent or guardian with their child. Children do not create accounts and we do not knowingly collect personal information from children.</p>
+<h2>Face ID</h2>
+<p>Face ID is handled entirely by your device. We never receive or store biometric data.</p>
+<h2>Keeping and deleting your data</h2>
+<p>We keep your data while your account is active. To delete your account and all associated data, email us at <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a> and we will remove it.</p>
+<h2>Contact</h2>
+<p>Questions? Write to <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>
+"""),
+    "terms": ("Terms of Use", f"""
+<p>By using Stillwater you agree to these terms and to Apple's <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Standard End User License Agreement</a>.</p>
+<h2>Wellness, not medical advice</h2>
+<p>Stillwater offers relaxation and mindfulness content. It is not medical or psychological treatment. If you are struggling, please contact a qualified professional.</p>
+<h2>Subscriptions</h2>
+<p>Stillwater Premium is an auto-renewing subscription billed through your Apple ID. A free trial, when offered, converts to a paid subscription unless you cancel at least 24 hours before it ends. Manage or cancel anytime in your App Store account settings.</p>
+<h2>AI-generated content</h2>
+<p>Meditations and stories are written by AI for personal use. We aim to keep them calm and age-appropriate, but they may occasionally be imperfect. Parents should supervise children's use.</p>
+<h2>Your account</h2>
+<p>Keep your login details safe. You may stop using the app and request account deletion at any time.</p>
+<h2>Contact</h2>
+<p><a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
+"""),
+}
+
+
+@api_router.get("/legal/{page}")
+async def legal_page(page: Literal["privacy", "terms"]):
+    title, body = LEGAL_PAGES[page]
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stillwater · {title}</title>
+<style>body{{font-family:-apple-system,system-ui,sans-serif;max-width:680px;margin:0 auto;padding:32px 20px;background:#F9F6F0;color:#2C2C28;line-height:1.6}}
+h1{{font-weight:500}}h2{{font-size:18px;margin-top:28px}}a{{color:#5E7A5B}}</style></head>
+<body><h1>{title}</h1><p style="color:#8A8A80">Last updated June 2026</p>{body}</body></html>"""
+    return HTMLResponse(html)
 
 
 app.include_router(api_router)
