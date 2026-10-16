@@ -18,7 +18,7 @@ export default function Login() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { signInEmail, register, signInApple } = useAuth();
+  const { signInEmail, register, signInApple, continueAsGuest } = useAuth();
   const [mode, setMode] = useState<"signin" | "register">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -161,6 +161,9 @@ export default function Login() {
               {mode === "register" ? "Already have an account? Sign in" : "New here? Create an account"}
             </Text>
           </Press>
+          <Press testID="login-guest-button" style={styles.toggle} onPress={continueAsGuest}>
+            <Text style={styles.guestText}>Try without an account</Text>
+          </Press>
           <Text style={styles.legal}>Your practice stays private to your account.</Text>
         </Animated.View>
       </KeyboardAwareScrollView>
@@ -192,6 +195,7 @@ const useStyles = makeStyles((c) => ({
   },
   toggle: { height: 44, alignItems: "center", justifyContent: "center" },
   toggleText: { fontSize: 14, fontWeight: "600", color: c.brandPrimary },
+  guestText: { fontSize: 14, fontWeight: "600", color: c.onSurfaceSecondary, textDecorationLine: "underline" },
   btn: {
     height: 56,
     borderRadius: radius.pill,

@@ -7,6 +7,8 @@ import { ActivityIndicator, FlatList, RefreshControl, Text, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, tzOffset, type MedSession, type Stats } from "@/src/api";
+import { useAuth } from "@/src/auth";
+import { GuestPrompt } from "@/src/components/guest-prompt";
 import { Press } from "@/src/components/press";
 import { usesNativeTabs } from "@/src/navigation";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -21,8 +23,9 @@ export default function Journey() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
-  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
-  const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api<MedSession[]>("/sessions") });
+  const { user } = useAuth();
+  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`), enabled: !!user });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api<MedSession[]>("/sessions"), enabled: !!user });
   const refresh = () => {
     stats.refetch();
     sessions.refetch();
@@ -56,7 +59,11 @@ export default function Journey() {
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <Text style={styles.title}>Your journey</Text>
       </View>
-      {sessions.isLoading ? (
+      {!user ? (
+        <View style={styles.center}>
+          <GuestPrompt title="Keep your journey" sub="Create a free account to track your streak, minutes and every session." />
+        </View>
+      ) : sessions.isLoading ? (
         <View style={styles.center}><ActivityIndicator color={colors.brandPrimary} /></View>
       ) : sessions.isError ? (
         <View style={styles.center}>

@@ -7,6 +7,7 @@ import Animated, { ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, type Script } from "@/src/api";
+import { useAuth } from "@/src/auth";
 import { KidsSky } from "@/src/components/kids-sky";
 import { Press } from "@/src/components/press";
 import { KIDS_FAVORITES_PATH, storySessionHref } from "@/src/kids";
@@ -26,8 +27,9 @@ export default function Kids() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isSubscribed } = useSubscription();
+  const { guest, exitGuest } = useAuth();
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
-  const go = (href: Href) => router.push(isSubscribed ? href : "/paywall");
+  const go = (href: Href) => (guest ? exitGuest() : router.push(isSubscribed ? href : "/paywall"));
   const favs = useQuery({ queryKey: ["favorites", "kids"], queryFn: () => api<Script[]>(KIDS_FAVORITES_PATH), enabled: isSubscribed });
 
   return (
@@ -41,10 +43,10 @@ export default function Kids() {
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: bottomChrome + spacing.xl }} showsVerticalScrollIndicator={false}>
         {!isSubscribed ? (
-          <Press testID="kids-unlock-banner" style={styles.lock} onPress={() => router.push("/paywall")}>
+          <Press testID="kids-unlock-banner" style={styles.lock} onPress={() => (guest ? exitGuest() : router.push("/paywall"))}>
             <Feather name="lock" size={18} color={colors.onKidsNight} />
-            <Text style={styles.lockText}>Kids corner is part of Premium</Text>
-            <Text style={styles.lockCta}>Unlock</Text>
+            <Text style={styles.lockText}>{guest ? "Sign in to open the Kids corner" : "Kids corner is part of Premium"}</Text>
+            <Text style={styles.lockCta}>{guest ? "Sign in" : "Unlock"}</Text>
           </Press>
         ) : null}
 

@@ -27,9 +27,9 @@ export default function Home() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, guest, exitGuest } = useAuth();
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
-  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
+  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`), enabled: !!user });
   const first = user?.name?.split(" ")[0] ?? "friend";
 
   return (
@@ -39,17 +39,26 @@ export default function Home() {
           <Text style={styles.greet}>{greeting()},</Text>
           <Text style={styles.name} numberOfLines={1} testID="home-user-name">{first}</Text>
         </View>
-        <View style={styles.streak} testID="home-streak-badge">
-          <Feather name="sunrise" size={16} color={colors.onBrandTertiary} />
-          <Text style={styles.streakText}>{stats.data?.current_streak ?? 0} day streak</Text>
-        </View>
-        <Press testID="home-profile-button" style={styles.avatarBtn} onPress={() => router.push("/profile")} accessibilityLabel="Profile">
-          {user?.picture ? (
-            <Image source={{ uri: user.picture }} style={styles.avatar} />
-          ) : (
-            <Feather name="user" size={20} color={colors.onSurface} />
-          )}
-        </Press>
+        {guest ? (
+          <Press testID="home-guest-signin-button" style={styles.signinChip} onPress={exitGuest}>
+            <Feather name="log-in" size={16} color={colors.onBrandTertiary} />
+            <Text style={styles.streakText}>Sign in</Text>
+          </Press>
+        ) : (
+          <>
+            <View style={styles.streak} testID="home-streak-badge">
+              <Feather name="sunrise" size={16} color={colors.onBrandTertiary} />
+              <Text style={styles.streakText}>{stats.data?.current_streak ?? 0} day streak</Text>
+            </View>
+            <Press testID="home-profile-button" style={styles.avatarBtn} onPress={() => router.push("/profile")} accessibilityLabel="Profile">
+              {user?.picture ? (
+                <Image source={{ uri: user.picture }} style={styles.avatar} />
+              ) : (
+                <Feather name="user" size={20} color={colors.onSurface} />
+              )}
+            </Press>
+          </>
+        )}
       </View>
 
       <ScrollView
@@ -58,7 +67,7 @@ export default function Home() {
         refreshControl={<RefreshControl refreshing={stats.isRefetching} onRefresh={stats.refetch} tintColor={colors.brandPrimary} />}
       >
         <Animated.View entering={FadeInDown.duration(500)} style={styles.pad}>
-          <Press testID="ai-meditation-card" style={styles.hero} onPress={() => router.push("/generate")}>
+          <Press testID="ai-meditation-card" style={styles.hero} onPress={() => (guest ? exitGuest() : router.push("/generate"))}>
             <Image source={{ uri: HERO }} style={styles.fill} contentFit="cover" transition={300} />
             <LinearGradient colors={["transparent", "rgba(20,20,18,0.78)"]} locations={[0.3, 1]} style={styles.fill} />
             <View style={styles.heroBody}>
@@ -66,7 +75,7 @@ export default function Home() {
               <Text style={styles.heroTitle}>How are you feeling right now?</Text>
               <View style={styles.heroCta}>
                 <Feather name="edit-3" size={16} color={colors.onSurface} />
-                <Text style={styles.heroCtaText}>Create my meditation</Text>
+                <Text style={styles.heroCtaText}>{guest ? "Sign in to create" : "Create my meditation"}</Text>
               </View>
             </View>
           </Press>
@@ -104,7 +113,9 @@ export default function Home() {
           <View style={styles.today} testID="home-today-status">
             <Feather name={stats.data?.today_done ? "check-circle" : "circle"} size={18} color={colors.brandPrimary} />
             <Text style={styles.todayText}>
-              {stats.data?.today_done
+              {guest
+                ? "Sign in to keep a streak and save your history."
+                : stats.data?.today_done
                 ? "You've practiced today. Beautiful."
                 : "A few quiet minutes today keeps your streak alive."}
             </Text>
@@ -142,6 +153,15 @@ const useStyles = makeStyles((c) => ({
     borderRadius: radius.pill,
   },
   streakText: { fontSize: 13, fontWeight: "600", color: c.onBrandTertiary },
+  signinChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    backgroundColor: c.brandTertiary,
+    paddingHorizontal: spacing.lg,
+    height: 44,
+    borderRadius: radius.pill,
+  },
   avatarBtn: {
     width: 44,
     height: 44,

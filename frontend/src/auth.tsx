@@ -26,7 +26,12 @@ type AuthCtx = {
   signInApple: (identityToken: string, fullName?: string | null, email?: string | null) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  guest: boolean;
+  continueAsGuest: () => void;
+  exitGuest: () => void;
 };
+
+const GUEST_KEY = "guest_mode";
 
 const Ctx = createContext<AuthCtx | null>(null);
 
@@ -42,6 +47,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [faceIdEnabled, setFaceIdState] = useState(false);
   const [biometricLabel, setBiometricLabel] = useState("Face ID");
   const backgroundedAt = useRef<number | null>(null);
+  const [guest, setGuest] = useState(false);
+
+  const continueAsGuest = useCallback(() => {
+    storage.setItem(GUEST_KEY, true);
+    setGuest(true);
+  }, []);
+  const exitGuest = useCallback(() => {
+    storage.removeItem(GUEST_KEY);
+    setGuest(false);
+  }, []);
 
   const clear = useCallback(async () => {
     await storage.secureRemove(TOKEN_KEY);
@@ -63,6 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const finishAuth = useCallback(async (res: AuthResponse) => {
     await storage.secureSet(TOKEN_KEY, res.session_token);
     setApiToken(res.session_token);
+    storage.removeItem(GUEST_KEY);
+    setGuest(false);
     setUser(res.user);
   }, []);
 
@@ -89,6 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setApiToken(saved);
           if (enabled) setLocked(true);
           else await loadMe();
+        } else if (await storage.getItem<boolean>(GUEST_KEY, false)) {
+          setGuest(true);
         }
       } catch {
         await clear();
@@ -174,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ user, loading, locked, biometricLabel, faceIdEnabled, unlock, setFaceIdEnabled, signInEmail, register, signInApple, signOut, deleteAccount }}
+      value={{ user, loading, locked, biometricLabel, faceIdEnabled, unlock, setFaceIdEnabled, signInEmail, register, signInApple, signOut, deleteAccount, guest, continueAsGuest, exitGuest }}
     >
       {children}
     </Ctx.Provider>

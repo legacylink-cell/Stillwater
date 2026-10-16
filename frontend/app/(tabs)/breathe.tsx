@@ -7,6 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api";
+import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
 import { usesNativeTabs } from "@/src/navigation";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -52,6 +53,7 @@ export default function Breathe() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
+  const { guest } = useAuth();
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
 
   const [patternId, setPatternId] = useState("box");
@@ -94,7 +96,9 @@ export default function Breathe() {
     setRunning(false);
     scale.value = withTiming(0.55, { duration: 800 });
     const secs = Math.floor((Date.now() - startedAt.current) / 1000);
-    if (secs >= 30) {
+    if (guest) {
+      setSaved("Nice work. Sign in to save sessions to your journey.");
+    } else if (secs >= 30) {
       try {
         await api("/sessions", { method: "POST", body: { kind: "breathing", title: `${pattern.name} breathing`, duration_sec: secs } });
         qc.invalidateQueries({ queryKey: ["stats"] });

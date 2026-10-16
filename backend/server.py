@@ -645,7 +645,9 @@ LEGAL_PAGES = {
 <li><b>Purchases</b>: if you subscribe, Apple handles payment. We only receive your subscription status, through our subscription provider RevenueCat.</li>
 </ul>
 <h2>How we use it</h2>
-<p>We use your data only to run the app: to sign you in, create personalized meditations and bedtime stories, play narration, and show your history. Your mood and request text are sent to trusted AI service providers to write scripts and generate narration audio. We do not sell your data and we do not use it for advertising or tracking.</p>
+<p>We use your data only to run the app: to sign you in, create personalized meditations and bedtime stories, play narration, and show your history. Only after you tap Allow on the in-app AI permission screen, your chosen mood, length and optional note are sent to Anthropic (Claude) to write the script, and the script text is sent to OpenAI to create the narration audio. Your name, email and account details are not sent. You can withdraw this permission anytime in Profile → Privacy. We do not sell your data and we do not use it for advertising or tracking.</p>
+<h2>Using Stillwater without an account</h2>
+<p>You can try breathing exercises and timers without an account. In that case nothing is stored on our servers.</p>
 <h2>Children</h2>
 <p>The Kids area is meant to be used by a parent or guardian with their child. Children do not create accounts and we do not knowingly collect personal information from children.</p>
 <h2>Face ID</h2>

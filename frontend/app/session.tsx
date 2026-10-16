@@ -23,6 +23,8 @@ import {
   stopAmbient,
   stopNarration,
 } from "@/src/audio";
+import { useAiConsent } from "@/src/ai-consent";
+import { useAuth } from "@/src/auth";
 import { useSubscription } from "@/src/revenuecat";
 import { usePrefs } from "@/src/prefs";
 import { Press } from "@/src/components/press";
@@ -48,6 +50,8 @@ export default function Session() {
     ambient?: string;
   }>();
   const { isSubscribed, isLoading: subLoading } = useSubscription();
+  const consent = useAiConsent();
+  const { guest } = useAuth();
   const prefs = usePrefs();
   const [bg, setBg] = useState(prefs.bgVolume);
   useEffect(() => {
@@ -71,8 +75,8 @@ export default function Session() {
 
   const [running, setRunning] = useState(false);
   const [spent, setSpent] = useState(0); // seconds elapsed
-  const [done, setDone] = useState<null | { secs: number; ok: boolean }>(null);
-  const [voice, setVoice] = useState<"off" | "loading" | "ready" | "error" | "locked">(params.scriptId ? "loading" : "off");
+  const [done, setDone] = useState<null | { secs: number; ok: boolean; guest?: boolean }>(null);
+  const [voice, setVoice] = useState<"off" | "loading" | "ready" | "error" | "locked" | "consent">(params.scriptId ? "loading" : "off");
   const [muted, setMuted] = useState(false);
   const anchor = useRef<{ at: number; base: number }>({ at: 0, base: 0 });
   const finished = useRef(false);
@@ -93,7 +97,7 @@ export default function Session() {
   }, []);
 
   // Keep the soundscape well beneath the narrator whenever she's speaking; the slider sets the level.
-  const underVoice = voice !== "off" && voice !== "locked" && voice !== "error" && !muted;
+  const underVoice = voice !== "off" && voice !== "locked" && voice !== "consent" && voice !== "error" && !muted;
   useEffect(() => {
     if (sleepRef.current) return; // the sleep timer controls volume while fading
     setAmbientLevel(ambientLevelFor(bg, underVoice));
@@ -129,11 +133,15 @@ export default function Session() {
     }
   }, [params.scriptId, prefs.voice]);
 
-  // Voice narration is a Premium feature.
+  // Voice narration is a Premium feature and sends the script to an AI voice service (needs consent).
   useEffect(() => {
-    if (!params.scriptId || subLoading || !prefs.loaded) return;
+    if (!params.scriptId || subLoading || !prefs.loaded || !consent.loaded) return;
     if (!isSubscribed) {
       setVoice((v) => (v === "off" ? v : "locked"));
+      return;
+    }
+    if (!consent.granted) {
+      setVoice((v) => (v === "off" ? v : "consent"));
       return;
     }
     loadVoice();
@@ -141,7 +149,7 @@ export default function Session() {
       voiceReq.current++;
       stopNarration();
     };
-  }, [loadVoice, isSubscribed, subLoading, params.scriptId, prefs.loaded]);
+  }, [loadVoice, isSubscribed, subLoading, params.scriptId, prefs.loaded, consent.loaded, consent.granted]);
 
   // Stretch the session so the narrator always gets to finish.
   useEffect(() => {
@@ -232,6 +240,10 @@ export default function Session() {
       return;
     }
     if (keepLullaby) startSleep(prefs.sleepMin);
+    if (guest) {
+      setDone({ secs, ok: false, guest: true });
+      return;
+    }
     try {
       await api("/sessions", {
         method: "POST",
@@ -340,7 +352,9 @@ export default function Session() {
           <Text style={styles.doneSub} testID="session-complete-message">
             {done.ok
               ? `${Math.round(done.secs / 60) || 1} mindful minutes added to your journey.`
-              : "Your session finished, but we couldn't save it. Check your connection."}
+              : done.guest
+                ? `${Math.round(done.secs / 60) || 1} mindful minutes. Sign in to keep your streak and history.`
+                : "Your session finished, but we couldn't save it. Check your connection."}
           </Text>
           <Press testID="session-done-button" style={styles.primary} onPress={() => router.back()}>
             <Text style={styles.primaryText}>Return</Text>
@@ -394,6 +408,14 @@ export default function Session() {
               <Text style={styles.voiceText}>Hear it read aloud with Premium</Text>
               <Press testID="session-voice-unlock-button" onPress={() => router.push("/paywall")} style={styles.voiceAction}>
                 <Text style={styles.voiceActionText}>Unlock</Text>
+              </Press>
+            </>
+          ) : voice === "consent" ? (
+            <>
+              <Feather name="cpu" size={16} color={colors.brandPrimary} />
+              <Text style={styles.voiceText}>The voice uses AI. Allow it to listen.</Text>
+              <Press testID="session-voice-consent-button" onPress={() => router.push("/ai-consent")} style={styles.voiceAction}>
+                <Text style={styles.voiceActionText}>Review</Text>
               </Press>
             </>
           ) : voiceLoading ? (

@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAiConsent } from "@/src/ai-consent";
 import { api, streamMeditation, type Script } from "@/src/api";
 import { Press } from "@/src/components/press";
 import { useSubscription } from "@/src/revenuecat";
@@ -26,8 +27,17 @@ export default function Generate() {
   const { isSubscribed } = useSubscription();
   const prefs = usePrefs();
   const { audience, preset } = useLocalSearchParams<{ audience?: string; preset?: string }>();
+  const consent = useAiConsent();
   const kids = audience === "kids";
   const bedtime = kids && preset === "bedtime";
+
+  // Nothing is sent to the AI services until the person has allowed it.
+  useEffect(() => {
+    if (consent.loaded && !consent.granted) {
+      const next = bedtime ? "/generate?audience=kids&preset=bedtime" : kids ? "/generate?audience=kids" : "/generate";
+      router.replace({ pathname: "/ai-consent", params: { next } });
+    }
+  }, [consent.loaded, consent.granted, bedtime, kids, router]);
   const moods = kids ? KIDS_MOODS : MOODS;
   const durations = kids ? KIDS_DURATIONS : DURATIONS;
   const [mood, setMood] = useState<string | null>(null);
@@ -42,7 +52,7 @@ export default function Generate() {
     const m = over?.mood ?? mood;
     const mins = over?.minutes ?? minutes;
     const n = over?.note ?? note;
-    if (!m) return;
+    if (!m || !consent.granted) return;
     setError(null);
     setText("");
     setScript(null);
@@ -83,7 +93,7 @@ export default function Generate() {
   // Bedtime routine: write tonight's story straight away (uses the child's saved name).
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (!bedtime || autoStarted.current) return;
+    if (!bedtime || autoStarted.current || !consent.granted) return;
     autoStarted.current = true;
     (async () => {
       const saved = (await storage.getItem<string>("kids_note", "")) ?? "";
@@ -93,9 +103,10 @@ export default function Generate() {
       generate({ mood: "Bedtime", minutes: 5, note: saved });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bedtime]);
+  }, [bedtime, consent.granted]);
 
   const showResult = busy || !!text;
+  if (!consent.granted) return <View style={styles.root} testID="generate-screen" />;
 
   return (
     <View style={styles.root} testID="generate-screen">

@@ -6,6 +6,7 @@ import { ActivityIndicator, LogBox, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
+import { AiConsentProvider } from "@/src/ai-consent";
 import { AuthProvider, useAuth } from "@/src/auth";
 import { ErrorBoundary } from "@/src/components/error-boundary";
 import { LockScreen } from "@/src/components/lock-screen";
@@ -23,7 +24,7 @@ try {
 }
 
 function RootNav() {
-  const { user, loading, locked } = useAuth();
+  const { user, loading, locked, guest } = useAuth();
   const { colors } = useTheme();
   if (loading) {
     return (
@@ -35,16 +36,19 @@ function RootNav() {
   if (locked) return <LockScreen />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
-      <Stack.Protected guard={!!user}>
+      <Stack.Protected guard={!!user || guest}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="session" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user}>
         <Stack.Screen name="generate" options={{ presentation: "modal" }} />
+        <Stack.Screen name="ai-consent" options={{ presentation: "modal" }} />
         <Stack.Screen name="profile" />
         <Stack.Screen name="paywall" options={{ presentation: "modal" }} />
         <Stack.Screen name="kids-breathing" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         <Stack.Screen name="voices" />
       </Stack.Protected>
-      <Stack.Protected guard={!user}>
+      <Stack.Protected guard={!user && !guest}>
         <Stack.Screen name="login" />
       </Stack.Protected>
     </Stack>
@@ -62,8 +66,10 @@ export default function RootLayout() {
             <AuthProvider>
               <SubscriptionProvider>
                 <PrefsProvider>
-                  <StatusBar style="dark" />
-                  <RootNav />
+                  <AiConsentProvider>
+                    <StatusBar style="dark" />
+                    <RootNav />
+                  </AiConsentProvider>
                 </PrefsProvider>
               </SubscriptionProvider>
             </AuthProvider>

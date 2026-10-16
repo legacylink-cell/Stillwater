@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ActivityIndicator, Modal, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAiConsent } from "@/src/ai-consent";
 import { api, tzOffset, type Stats } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { contactSupport, openLink, PRIVACY_URL, TERMS_URL } from "@/src/legal";
@@ -27,6 +28,7 @@ export default function Profile() {
   const [faceIdMsg, setFaceIdMsg] = useState<string | null>(null);
   const { hasEntitlement, previewUnlocked, setPreviewUnlock } = useSubscription();
   const prefs = usePrefs();
+  const aiConsent = useAiConsent();
   const [busy, setBusy] = useState(false);
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
 
@@ -81,6 +83,23 @@ export default function Profile() {
                 const ok = await setFaceIdEnabled(on);
                 if (!ok && on) setFaceIdMsg(`${biometricLabel} isn't set up on this device.`);
               }}
+              trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
+              thumbColor={colors.surface}
+            />
+          </View>
+        </View>
+        <Text style={styles.section}>Privacy</Text>
+        <View style={[styles.list, { marginTop: 0 }]}>
+          <View style={styles.row}>
+            <Feather name="cpu" size={18} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>AI meditations & voice</Text>
+              <Text style={styles.devSub}>Shares your mood and notes with Anthropic and OpenAI</Text>
+            </View>
+            <Switch
+              testID="profile-ai-switch"
+              value={aiConsent.granted}
+              onValueChange={(on) => (on ? router.push("/ai-consent") : aiConsent.setConsent(false))}
               trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
               thumbColor={colors.surface}
             />
