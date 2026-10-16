@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 10 (new auth: email/password + Sign in with Apple, Face ID quick-unlock, com.stillwater.meditation bundle, Emergent-free) is GREEN end-to-end. Backend: new /app/backend/tests/test_auth_v4.py (13/13 pass in 3.48s) covers register 201 + case-insensitive 409 duplicate + 422 invalid email + 422 short password + /auth/me after register, login success → logout invalidates token (401 on reused token), wrong password 401 (generic 'Incorrect email or password' — no email-vs-password leak), unknown email 401, /auth/apple with 'not.a.jwt' → 401, removed /api/auth/session → 404/405 (actually 404), seeded tokens test_session_token_{123,456} still return 200 on /auth/me, /sessions + /stats regression for user_test0001, and brute-force guard: 5 failed logins against a brand-new (never-created) email all return 401, the 6th returns 429. Frontend (web, 390x844): (1) /login renders login-screen with Stillwater title + hero image; body text contains NO 'emergent' and NO 'google'; apple-login-button is NOT present on web (Platform.OS==='web' short-circuits useEffect). (2) Register flow: toggled via login-mode-toggle, login-name-input appears, filled fresh email+pwd, login-submit-button navigates to home-screen within 12s. (3) Profile Security section: profile-faceid-switch present; toggling ON on web shows profile-faceid-message = \"Face ID isn't set up on this device.\" — fails gracefully, no crash. (4) logout-button returns to login-screen; signing in again with the just-created credentials reaches home-screen. (5) Wrong password shows login-error = 'Incorrect email or password' (console shows the 401 round-trip). (6) Regression: localStorage auth_token=test_session_token_123 → reload → home-screen, kids-screen visible with kids-unlock-banner COUNT=0 (subscribed), profile-premium-status='Active · voice & kids unlocked'. Static grep in /app/frontend/{app,src} + app.json finds ZERO 'emergent' matches; app.json ios.bundleIdentifier == android.package == 'com.stillwater.meditation', usesAppleSignIn:true, NSFaceIDUsageDescription present, expo-apple-authentication + expo-local-authentication plugins declared, splash backgroundColor '#F9F6F0' (cream), adaptive-icon background '#7D8F7A' (sage). All three asset files (icon.png 87KB, adaptive-icon.png 86KB, splash-image.png 98KB) exist and were updated together.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_10.json",
+    "/app/backend/tests/test_auth_v4.py",
+    "/app/test_reports/pytest/auth_v4_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py:167 login_failures is a plain in-memory dict — correct for a single-worker preview, but under multi-worker (gunicorn/uvicorn --workers>1) each worker has its own counter and effective lockout threshold becomes 5*N. Not blocking for current deployment but worth a Redis-backed counter when scaling.",
+    "server.py:189-205 register uses TWO guards against duplicates (pre-check find_one + DuplicateKeyError catch) — the partial-index on {email: $type:string} means a NULL/missing email NEVER collides, which correctly supports Apple private-relay users without email. Verified by test coverage.",
+    "server.py:214-215 bcrypt.checkpw is correctly short-circuited by the `user and user.get('password_hash')` guard so an Apple-only account (no password_hash) cannot be logged into with a crafted password — safe.",
+    "server.py:223-251 /auth/apple: APPLE_AUDIENCES contains both the production bundle and 'host.exp.Exponent' so Expo Go dev builds work; email-linking of an unverified email is correctly skipped (`token_email and verified` gate) — prevents account hijack via unverified Apple relay.",
+    "server.py:590-602 startup drops legacy email_1 index and recreates it as partial-unique (email_unique_present) + apple_sub partial-unique. Idempotent, DuplicateKeyError-safe. One nit: the drop uses `except OperationFailure` only; if the collection or index doesn't exist Mongo raises OperationFailure too so this is actually correct.",
+    "frontend/src/auth.tsx:30-34 biometricsReady() short-circuits on Platform.OS==='web' before any LocalAuthentication call — this is what makes profile-faceid-switch fail gracefully on web without the native module throwing.",
+    "frontend/app/login.tsx:30-32 appleAvailable gate is `Platform.OS === 'ios'` → AppleAuthentication is NEVER imported-executed on web/Android, so no bundler/runtime crash on web preview (verified)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_auth_v4.py (new)"
+  ],
+  "success_rate": {"backend": "100% (13/13)", "frontend": "100% on the 6 requested flows (login screen Emergent-free + no Apple on web; register→home; profile Face ID graceful fail; logout; wrong password error; subscribed regression via seeded token)"},
+  "seed_data_creation": "Created ~7 TEST_v4_*@stillwater.test accounts during the backend run plus one test_v4_<rand>@stillwater.test during the frontend run — all have unique emails prefixed TEST_* so they are easy to purge; no modification to seeded users (user_test0001/0002) or demo@stillwater.app.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Auth bootstrap for authed flows: goto('/') → wait 2500ms → localStorage.setItem('auth_token', JSON.stringify('<token>')) → reload. DO NOT trigger 5 failed logins on demo@stillwater.app or second@stillwater.app — the in-memory counter will 429 them for 15 min; always use a fresh TEST_* email for brute-force tests. The counter resets on `sudo supervisorctl restart backend`. Apple Sign In button is hidden on web (Platform.OS==='ios' gate) and Face ID enable will always fail-gracefully on web (biometricsReady → false on Platform.OS==='web'). The removed emergent endpoint /api/auth/session returns 404 (not 405) because the route object was deleted entirely. For the Apple flow, APPLE_AUDIENCES in backend/.env = 'com.stillwater.meditation,host.exp.Exponent'; any JWT not signed by Apple's JWKS or with a different aud returns 401 'Apple sign-in could not be verified'. All iteration 1-9 regressions (sessions, stats, kids tab, premium entitlement, voice picker, sleep timer) still pass.",
+  "rca_of_issue": "n/a — all requested flows pass. No issues to RCA."
+}

@@ -19,14 +19,15 @@ export default function Profile() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, signOut, biometricLabel, faceIdEnabled, setFaceIdEnabled } = useAuth();
+  const [faceIdMsg, setFaceIdMsg] = useState<string | null>(null);
   const { hasEntitlement, previewUnlocked, setPreviewUnlock } = useSubscription();
   const prefs = usePrefs();
   const [busy, setBusy] = useState(false);
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`) });
 
   const rows: [string, string, string][] = [
-    ["mail", "Email", user?.email ?? ""],
+    ["mail", "Email", user?.email ?? "Signed in with Apple"],
     ["award", "Longest streak", `${stats.data?.longest_streak ?? 0} ${stats.data?.longest_streak === 1 ? "day" : "days"}`],
     ["clock", "Time practiced", `${stats.data?.total_minutes ?? 0} min`],
   ];
@@ -59,6 +60,27 @@ export default function Profile() {
               <Text style={styles.rowValue} numberOfLines={1} testID={`profile-row-${icon}`}>{value}</Text>
             </View>
           ))}
+        </View>
+        <Text style={styles.section}>Security</Text>
+        <View style={[styles.list, { marginTop: 0 }]}>
+          <View style={styles.row}>
+            <Feather name="lock" size={18} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Unlock with {biometricLabel}</Text>
+              {faceIdMsg ? <Text style={styles.devSub} testID="profile-faceid-message">{faceIdMsg}</Text> : null}
+            </View>
+            <Switch
+              testID="profile-faceid-switch"
+              value={faceIdEnabled}
+              onValueChange={async (on) => {
+                setFaceIdMsg(null);
+                const ok = await setFaceIdEnabled(on);
+                if (!ok && on) setFaceIdMsg(`${biometricLabel} isn't set up on this device.`);
+              }}
+              trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
+              thumbColor={colors.surface}
+            />
+          </View>
         </View>
         <Text style={styles.section}>Sound & voice</Text>
         <View style={[styles.list, { marginTop: 0 }]}>

@@ -8,6 +8,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 
 import { AuthProvider, useAuth } from "@/src/auth";
 import { ErrorBoundary } from "@/src/components/error-boundary";
+import { LockScreen } from "@/src/components/lock-screen";
 import { queryClient } from "@/src/query-client";
 import { PrefsProvider } from "@/src/prefs";
 import { initializeRevenueCat, SubscriptionProvider } from "@/src/revenuecat";
@@ -22,7 +23,7 @@ try {
 }
 
 function RootNav() {
-  const { user, loading } = useAuth();
+  const { user, loading, locked } = useAuth();
   const { colors } = useTheme();
   if (loading) {
     return (
@@ -31,6 +32,7 @@ function RootNav() {
       </View>
     );
   }
+  if (locked) return <LockScreen />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
       <Stack.Protected guard={!!user}>

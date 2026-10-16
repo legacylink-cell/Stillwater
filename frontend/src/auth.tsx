@@ -1,127 +1,154 @@
-import * as Linking from "expo-linking";
-import * as WebBrowser from "expo-web-browser";
+import * as LocalAuthentication from "expo-local-authentication";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { api, setApiToken, setUnauthorizedHandler, type User } from "@/src/api";
 import { queryClient } from "@/src/query-client";
 import { storage } from "@/src/utils/storage";
 
-WebBrowser.maybeCompleteAuthSession();
-
 const TOKEN_KEY = "auth_token";
-const AUTH_BASE = "https://auth.emergentagent.com/";
+const FACEID_KEY = "faceid_enabled";
+const RELOCK_AFTER_MS = 5 * 60 * 1000; // ask for Face ID again after 5 minutes away
 
-// Capture web URL before the router can rewrite it on redirect.
-const initialWebUrl = Platform.OS === "web" && typeof window !== "undefined" ? window.location.href : null;
-
-const extractSessionId = (url?: string | null) => url?.match(/[?#&]session_id=([^&#]+)/)?.[1] ?? null;
+type AuthResponse = { session_token: string; user: User };
 
 type AuthCtx = {
   user: User | null;
   loading: boolean;
-  signIn: () => Promise<void>;
+  locked: boolean;
+  biometricLabel: string;
+  faceIdEnabled: boolean;
+  unlock: () => Promise<boolean>;
+  setFaceIdEnabled: (on: boolean) => Promise<boolean>;
+  signInEmail: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  signInApple: (identityToken: string, fullName?: string | null, email?: string | null) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
 
-function cleanWebUrl() {
-  if (Platform.OS !== "web") return;
-  const url = new URL(window.location.href);
-  url.searchParams.delete("session_id");
-  const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
-  hash.delete("session_id");
-  const h = hash.toString();
-  window.history.replaceState(window.history.state, "", url.pathname + url.search + (h ? `#${h}` : ""));
+async function biometricsReady() {
+  if (Platform.OS === "web") return false;
+  return (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const sent = useRef(new Set<string>());
+  const [locked, setLocked] = useState(false);
+  const [faceIdEnabled, setFaceIdState] = useState(false);
+  const [biometricLabel, setBiometricLabel] = useState("Face ID");
+  const backgroundedAt = useRef<number | null>(null);
 
   const clear = useCallback(async () => {
     await storage.secureRemove(TOKEN_KEY);
     setApiToken(null);
     queryClient.clear();
+    setLocked(false);
     setUser(null);
   }, []);
 
-  const exchange = useCallback(async (sessionId: string) => {
-    if (sent.current.has(sessionId)) return;
-    sent.current.add(sessionId);
-    const res = await api<{ session_token: string; user: User }>("/auth/session", {
-      method: "POST",
-      body: { session_id: sessionId },
-    });
+  const loadMe = useCallback(async () => {
+    try {
+      setUser(await api<User>("/auth/me"));
+    } catch {
+      await clear();
+    }
+  }, [clear]);
+
+  // Sign-in stores the token first, then sets the user; the root layout gate changes the screen.
+  const finishAuth = useCallback(async (res: AuthResponse) => {
     await storage.secureSet(TOKEN_KEY, res.session_token);
     setApiToken(res.session_token);
     setUser(res.user);
-    cleanWebUrl();
   }, []);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clear();
     });
-    let mounted = true;
     (async () => {
       try {
-        const startUrl = Platform.OS === "web" ? initialWebUrl : await Linking.getInitialURL();
-        const sid = extractSessionId(startUrl);
-        if (sid) {
-          await exchange(sid);
-          return;
+        if (Platform.OS !== "web") {
+          const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+          setBiometricLabel(
+            types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)
+              ? "Face ID"
+              : Platform.OS === "ios"
+                ? "Touch ID"
+                : "fingerprint",
+          );
         }
+        const enabled = !!(await storage.getItem<boolean>(FACEID_KEY, false)) && (await biometricsReady());
+        setFaceIdState(enabled);
         const saved = await storage.secureGet<string | null>(TOKEN_KEY, null);
         if (saved) {
           setApiToken(saved);
-          const me = await api<User>("/auth/me");
-          if (mounted) setUser(me);
+          if (enabled) setLocked(true);
+          else await loadMe();
         }
       } catch {
         await clear();
       } finally {
-        if (mounted) setLoading(false);
+        setLoading(false);
       }
     })();
-    const sub =
-      Platform.OS !== "web"
-        ? Linking.addEventListener("url", ({ url }) => {
-            const sid = extractSessionId(url);
-            if (sid) exchange(sid).catch(() => {});
-          })
-        : null;
-    return () => {
-      mounted = false;
-      sub?.remove();
-    };
-  }, [exchange, clear]);
+  }, [clear, loadMe]);
 
-  const signIn = useCallback(async () => {
-    if (Platform.OS === "web") {
-      const redirect = window.location.origin + "/";
-      window.location.href = `${AUTH_BASE}?redirect=${encodeURIComponent(redirect)}`;
-      return;
-    }
-    const redirect = Linking.createURL("");
-    let captured: string | null = null;
-    const sub = Linking.addEventListener("url", ({ url }) => {
-      captured = url;
+  // Re-lock when returning after a while.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "background") backgroundedAt.current = Date.now();
+      if (st === "active" && backgroundedAt.current && faceIdEnabled && user) {
+        if (Date.now() - backgroundedAt.current > RELOCK_AFTER_MS) setLocked(true);
+        backgroundedAt.current = null;
+      }
     });
-    try {
-      const result = await WebBrowser.openAuthSessionAsync(
-        `${AUTH_BASE}?redirect=${encodeURIComponent(redirect)}`,
-        redirect,
-      );
-      const url = (result.type === "success" ? result.url : null) ?? captured ?? (await Linking.getInitialURL());
-      const sid = extractSessionId(url);
-      if (sid) await exchange(sid);
-    } finally {
-      sub.remove();
+    return () => sub.remove();
+  }, [faceIdEnabled, user]);
+
+  const unlock = useCallback(async () => {
+    const r = await LocalAuthentication.authenticateAsync({ promptMessage: "Unlock Stillwater", fallbackLabel: "Use passcode" });
+    if (!r.success) return false;
+    setLocked(false);
+    if (!user) await loadMe();
+    return true;
+  }, [user, loadMe]);
+
+  const setFaceIdEnabled = useCallback(async (on: boolean) => {
+    if (on) {
+      if (!(await biometricsReady())) return false;
+      const r = await LocalAuthentication.authenticateAsync({ promptMessage: "Turn on quick unlock" });
+      if (!r.success) return false;
     }
-  }, [exchange]);
+    await storage.setItem(FACEID_KEY, on);
+    setFaceIdState(on);
+    return true;
+  }, []);
+
+  const signInEmail = useCallback(
+    async (email: string, password: string) =>
+      finishAuth(await api<AuthResponse>("/auth/login", { method: "POST", body: { email, password } })),
+    [finishAuth],
+  );
+
+  const register = useCallback(
+    async (name: string, email: string, password: string) =>
+      finishAuth(await api<AuthResponse>("/auth/register", { method: "POST", body: { name, email, password } })),
+    [finishAuth],
+  );
+
+  const signInApple = useCallback(
+    async (identityToken: string, fullName?: string | null, email?: string | null) =>
+      finishAuth(
+        await api<AuthResponse>("/auth/apple", {
+          method: "POST",
+          body: { identity_token: identityToken, full_name: fullName || null, email: email || null },
+        }),
+      ),
+    [finishAuth],
+  );
 
   const signOut = useCallback(async () => {
     try {
@@ -130,7 +157,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clear();
   }, [clear]);
 
-  return <Ctx.Provider value={{ user, loading, signIn, signOut }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider
+      value={{ user, loading, locked, biometricLabel, faceIdEnabled, unlock, setFaceIdEnabled, signInEmail, register, signInApple, signOut }}
+    >
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function useAuth() {

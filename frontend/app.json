@@ -9,14 +9,18 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.appstorejourney.jd3ibu"
+      "bundleIdentifier": "com.stillwater.meditation",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Unlock Stillwater quickly and privately with Face ID"
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#F9F6F0"
+        "backgroundColor": "#7D8F7A"
       },
-      "package": "com.emergent.appstorejourney.jd3ibu"
+      "package": "com.stillwater.meditation"
     },
     "web": {
       "bundler": "metro",
@@ -29,9 +33,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-image.png",
-          "imageWidth": 200,
+          "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#000000"
+          "backgroundColor": "#F9F6F0"
         }
       ],
       "expo-font",
@@ -46,7 +50,14 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock Stillwater quickly and privately with Face ID"
+        }
+      ],
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true

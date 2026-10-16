@@ -1,8 +1,9 @@
-import { Feather } from "@react-native-vector-icons/feather";
+import * as AppleAuthentication from "expo-apple-authentication";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Platform, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -17,17 +18,52 @@ export default function Login() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { signIn } = useAuth();
+  const { signInEmail, register, signInApple } = useAuth();
+  const [mode, setMode] = useState<"signin" | "register">("signin");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [appleAvailable, setAppleAvailable] = useState(false);
 
-  const onPress = async () => {
+  useEffect(() => {
+    if (Platform.OS === "ios") AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => {});
+  }, []);
+
+  const submit = async () => {
     setError(null);
+    if (!email.trim() || !password || (mode === "register" && !name.trim())) {
+      setError("Please fill in every field.");
+      return;
+    }
+    if (mode === "register" && password.length < 8) {
+      setError("Use at least 8 characters for your password.");
+      return;
+    }
     setBusy(true);
     try {
-      await signIn();
-    } catch {
-      setError("We couldn't sign you in. Please try again.");
+      if (mode === "register") await register(name.trim(), email.trim(), password);
+      else await signInEmail(email.trim(), password);
+    } catch (e: any) {
+      setError(e?.message || "We couldn't sign you in. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const apple = async () => {
+    setError(null);
+    try {
+      const cred = await AppleAuthentication.signInAsync({
+        requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+      });
+      if (!cred.identityToken) throw new Error("No identity token");
+      const full = [cred.fullName?.givenName, cred.fullName?.familyName].filter(Boolean).join(" ");
+      setBusy(true);
+      await signInApple(cred.identityToken, full || null, cred.email);
+    } catch (e: any) {
+      if (e?.code !== "ERR_REQUEST_CANCELED") setError(e?.message || "Apple sign-in failed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -37,44 +73,97 @@ export default function Login() {
     <View style={styles.root} testID="login-screen">
       <Image source={{ uri: BG }} style={styles.bg} contentFit="cover" transition={400} />
       <LinearGradient colors={["transparent", colors.surface]} locations={[0, 0.65]} style={styles.bg} />
-      <View style={[styles.content, { paddingTop: insets.top + spacing["3xl"], paddingBottom: insets.bottom + spacing.xl }]}>
+      <KeyboardAwareScrollView
+        bottomOffset={24}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing["2xl"], paddingBottom: insets.bottom + spacing.xl }]}
+      >
         <Animated.View entering={FadeInDown.duration(700)}>
-          <View style={styles.mark}>
-            <Feather name="feather" size={22} color={colors.onBrandPrimary} />
-          </View>
+          <Image source={require("../assets/images/icon.png")} style={styles.logo} />
           <Text style={styles.title} testID="login-title">Stillwater</Text>
           <Text style={styles.subtitle}>A quiet place to breathe, sit, and return to yourself.</Text>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(250).duration(700)} style={styles.bottom}>
-          <View style={styles.points}>
-            {[
-              ["clock", "Guided timers for any moment"],
-              ["wind", "Paced breathing to settle the mind"],
-              ["edit-3", "Meditations written for your mood"],
-            ].map(([icon, label]) => (
-              <View key={label} style={styles.point}>
-                <Feather name={icon as any} size={16} color={colors.brandPrimary} />
-                <Text style={styles.pointText}>{label}</Text>
+          {appleAvailable ? (
+            <>
+              <AppleAuthentication.AppleAuthenticationButton
+                testID="apple-login-button"
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                cornerRadius={28}
+                style={styles.appleBtn}
+                onPress={apple}
+              />
+              <View style={styles.orRow}>
+                <View style={styles.orLine} />
+                <Text style={styles.orText}>or with email</Text>
+                <View style={styles.orLine} />
               </View>
-            ))}
-          </View>
+            </>
+          ) : null}
+
+          {mode === "register" ? (
+            <TextInput
+              testID="login-name-input"
+              style={styles.input}
+              placeholder="Your first name"
+              placeholderTextColor={colors.muted}
+              value={name}
+              onChangeText={setName}
+              autoComplete="given-name"
+              returnKeyType="next"
+            />
+          ) : null}
+          <TextInput
+            testID="login-email-input"
+            style={styles.input}
+            placeholder="Email"
+            placeholderTextColor={colors.muted}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            returnKeyType="next"
+          />
+          <TextInput
+            testID="login-password-input"
+            style={styles.input}
+            placeholder={mode === "register" ? "Password (8+ characters)" : "Password"}
+            placeholderTextColor={colors.muted}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete={mode === "register" ? "new-password" : "current-password"}
+            returnKeyType="go"
+            onSubmitEditing={submit}
+          />
           {error ? (
             <Text style={styles.error} testID="login-error">{error}</Text>
           ) : null}
-          <Press testID="google-login-button" style={styles.btn} onPress={onPress} disabled={busy}>
+          <Press testID="login-submit-button" style={styles.btn} onPress={submit} disabled={busy}>
             {busy ? (
               <ActivityIndicator color={colors.onSurfaceInverse} />
             ) : (
-              <>
-                <Feather name="log-in" size={18} color={colors.onSurfaceInverse} />
-                <Text style={styles.btnText}>Continue with Google</Text>
-              </>
+              <Text style={styles.btnText}>{mode === "register" ? "Create account" : "Sign in"}</Text>
             )}
+          </Press>
+          <Press
+            testID="login-mode-toggle"
+            style={styles.toggle}
+            onPress={() => {
+              setError(null);
+              setMode(mode === "register" ? "signin" : "register");
+            }}
+          >
+            <Text style={styles.toggleText}>
+              {mode === "register" ? "Already have an account? Sign in" : "New here? Create an account"}
+            </Text>
           </Press>
           <Text style={styles.legal}>Your practice stays private to your account.</Text>
         </Animated.View>
-      </View>
+      </KeyboardAwareScrollView>
     </View>
   );
 }
@@ -82,22 +171,27 @@ export default function Login() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   bg: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
-  content: { flex: 1, paddingHorizontal: spacing.xl, justifyContent: "space-between" },
-  mark: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.pill,
-    backgroundColor: c.brandPrimary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.xl,
-  },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, justifyContent: "space-between", gap: spacing["2xl"] },
+  logo: { width: 64, height: 64, borderRadius: 15, marginBottom: spacing.xl },
   title: { fontFamily: fonts.display, fontSize: 44, color: c.onSurface, letterSpacing: -0.5 },
   subtitle: { fontSize: 17, lineHeight: 26, color: c.onSurfaceSecondary, marginTop: spacing.md, maxWidth: 300 },
-  bottom: { gap: spacing.lg },
-  points: { gap: spacing.md, marginBottom: spacing.sm },
-  point: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  pointText: { fontSize: 15, color: c.onSurfaceSecondary },
+  bottom: { gap: spacing.md },
+  appleBtn: { height: 56, width: "100%" },
+  orRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginVertical: spacing.xs },
+  orLine: { flex: 1, height: 1, backgroundColor: c.border },
+  orText: { fontSize: 12, color: c.muted },
+  input: {
+    height: 52,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+    paddingHorizontal: spacing.lg,
+    fontSize: 16,
+    color: c.onSurfaceSecondary,
+  },
+  toggle: { height: 44, alignItems: "center", justifyContent: "center" },
+  toggleText: { fontSize: 14, fontWeight: "600", color: c.brandPrimary },
   btn: {
     height: 56,
     borderRadius: radius.pill,

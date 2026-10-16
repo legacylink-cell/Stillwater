@@ -5,7 +5,7 @@ This file is supposed to serve as a memory to you if you have to interact with u
 - rc_project_id: projed458671
 - apple_app_id: appc988731e33
 - play_app_id: app22c067cdbd
-- bundle_id / package: com.emergent.appstorejourney.jd3ibu
+- bundle_id / package: com.stillwater.meditation
 - entitlement_lookup_key: pro
 - offering_lookup_key: default
 - Packages (package -> product_id, current price):

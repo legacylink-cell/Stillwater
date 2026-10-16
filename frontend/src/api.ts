@@ -26,14 +26,20 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   if (res.status === 401) {
+    if (path.startsWith("/auth/login") || path.startsWith("/auth/apple")) {
+      throw new Error((await res.json().catch(() => ({})))?.detail || "Sign-in failed");
+    }
     onUnauthorized();
     throw new Error("Your session has ended. Please sign in again.");
   }
-  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({})))?.detail;
+    throw new Error(typeof detail === "string" ? detail : `Request failed (${res.status})`);
+  }
   return res.json();
 }
 
-export type User = { user_id: string; email: string; name: string; picture?: string | null };
+export type User = { user_id: string; email?: string | null; name: string; picture?: string | null };
 export type MedSession = {
   id: string;
   kind: "meditation" | "breathing" | "ai";

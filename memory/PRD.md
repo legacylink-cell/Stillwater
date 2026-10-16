@@ -39,6 +39,8 @@
 
 - Volume slider, sleep timer, voice picker, playful Kids visuals (Jun 2026): background-volume slider under the voice (saved); lullaby sleep timer 5/15/30 min with 45s fade after kids stories (saved, also in Profile); 5 guide voices (Shimmer, Sage, Coral, Ash, Onyx) with cached samples (GET /api/voices/{voice}/sample.mp3), narration cached per voice (?voice=); Kids tab redesigned with Fredoka font, sky gradient, animated clouds/stars/moon, big rounded colourful cards (iteration_9 passed)
 
+- Branding + new auth (Jun 2026): Stillwater icon (cream feather + ripples on sage, full-bleed; adaptive bg sage; cream splash) generated with GPT Image 1 (/app/scripts/gen_icons.py, finish_icons.py). All Emergent references removed from app; Emergent Google auth replaced with email/password (bcrypt, 30-day session tokens, 429 after 5 failed logins) + Sign in with Apple (JWKS-verified, aud com.stillwater.meditation/host.exp.Exponent); Face ID / Touch ID quick unlock (Profile → Security; lock on cold start and after 5 min away). Bundle ID → com.stillwater.meditation (RevenueCat setup re-run) (iteration_10 passed)
+
 ## Backlog
 - P0 (user, store side): App Store Connect subscription products + RevenueCat store credentials for real purchases
 - P1: free trial (e.g. 7 days) on the subscription

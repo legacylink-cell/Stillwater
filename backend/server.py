@@ -2,7 +2,12 @@ from fastapi import FastAPI, APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 import asyncio
 import re
+import secrets
+import time
+import bcrypt
+import jwt
 import lameenc
+from pymongo.errors import DuplicateKeyError, OperationFailure
 from bson import ObjectId
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -29,7 +34,8 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 audio_fs = AsyncIOMotorGridFSBucket(db, bucket_name="audio")
 EMERGENT_LLM_KEY = os.environ['EMERGENT_LLM_KEY']
-EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
+APPLE_AUDIENCES = [a.strip() for a in os.environ["APPLE_AUDIENCES"].split(",") if a.strip()]
+apple_jwks = jwt.PyJWKClient("https://appleid.apple.com/auth/keys", cache_keys=True)
 
 app = FastAPI()
 logger = logging.getLogger(__name__)
@@ -52,14 +58,27 @@ def now_utc() -> datetime:
 # ---------- Models ----------
 class User(BaseModel):
     user_id: str
-    email: str
+    email: Optional[str] = None
     name: str
     picture: Optional[str] = None
     created_at: str
 
 
-class SessionExchange(BaseModel):
-    session_id: str
+class RegisterBody(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
+
+
+class LoginBody(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class AppleBody(BaseModel):
+    identity_token: str
+    full_name: Optional[str] = Field(default=None, max_length=120)
+    email: Optional[str] = Field(default=None, max_length=200)
 
 
 class AuthResponse(BaseModel):
@@ -144,32 +163,92 @@ async def get_current_user(request: Request) -> User:
     return User(**user)
 
 
-@api_router.post("/auth/session", response_model=AuthResponse)
-async def exchange_session(body: SessionExchange):
-    async with httpx.AsyncClient(timeout=15) as http:
-        r = await http.get(EMERGENT_AUTH_URL, headers={"X-Session-ID": body.session_id})
-    if r.status_code != 200:
-        raise HTTPException(status_code=401, detail="Invalid session_id")
-    data = r.json()
-    email = data["email"]
-    existing = await db.users.find_one({"email": email}, {"_id": 0})
-    if existing:
-        user_id = existing["user_id"]
-        await db.users.update_one({"user_id": user_id}, {"$set": {"name": data.get("name") or existing["name"], "picture": data.get("picture")}})
-    else:
-        user_id = f"user_{uuid.uuid4().hex[:12]}"
-        await db.users.insert_one({
-            "user_id": user_id, "email": email, "name": data.get("name") or email.split("@")[0],
-            "picture": data.get("picture"), "created_at": now_utc().isoformat(),
-        })
-    token = data["session_token"]
-    await db.user_sessions.update_one(
-        {"session_token": token},
-        {"$set": {"session_token": token, "user_id": user_id, "expires_at": now_utc() + timedelta(days=7), "created_at": now_utc()}},
-        upsert=True,
-    )
-    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+login_failures: dict = {}  # email -> [count, first_failure_ts]; simple brute-force guard
+
+
+def norm_email(e: str) -> str:
+    return e.strip().lower()
+
+
+async def new_auth_session(user_id: str) -> str:
+    token = secrets.token_urlsafe(32)
+    await db.user_sessions.insert_one({
+        "session_token": token, "user_id": user_id,
+        "expires_at": now_utc() + timedelta(days=30), "created_at": now_utc(),
+    })
+    return token
+
+
+async def auth_response(user_id: str) -> AuthResponse:
+    token = await new_auth_session(user_id)
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password_hash": 0})
     return AuthResponse(session_token=token, user=User(**user))
+
+
+@api_router.post("/auth/register", response_model=AuthResponse, status_code=201)
+async def register(body: RegisterBody):
+    email = norm_email(body.email)
+    if not EMAIL_RE.match(email):
+        raise HTTPException(status_code=422, detail="Please enter a valid email address")
+    if await db.users.find_one({"email": email}, {"_id": 1}):
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    user_id = f"user_{uuid.uuid4().hex[:12]}"
+    pw_hash = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode()
+    try:
+        await db.users.insert_one({
+            "user_id": user_id, "email": email, "name": body.name.strip(), "picture": None,
+            "password_hash": pw_hash, "auth_provider": "password", "created_at": now_utc().isoformat(),
+        })
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    return await auth_response(user_id)
+
+
+@api_router.post("/auth/login", response_model=AuthResponse)
+async def login(body: LoginBody):
+    email = norm_email(body.email)
+    count, first = login_failures.get(email, [0, 0.0])
+    if count >= 5 and time.time() - first < 15 * 60:
+        raise HTTPException(status_code=429, detail="Too many attempts. Please try again in 15 minutes.")
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+    ok = bool(user and user.get("password_hash")) and bcrypt.checkpw(body.password.encode(), user["password_hash"].encode())
+    if not ok:
+        login_failures[email] = [count + 1, first if count and time.time() - first < 15 * 60 else time.time()]
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+    login_failures.pop(email, None)
+    return await auth_response(user["user_id"])
+
+
+@api_router.post("/auth/apple", response_model=AuthResponse)
+async def apple_login(body: AppleBody):
+    try:
+        key = apple_jwks.get_signing_key_from_jwt(body.identity_token).key
+        claims = jwt.decode(body.identity_token, key, algorithms=["RS256"], audience=APPLE_AUDIENCES,
+                            issuer="https://appleid.apple.com", options={"require": ["sub", "exp", "aud", "iss"]})
+    except Exception:  # noqa: BLE001
+        logger.exception("apple token verification failed")
+        raise HTTPException(status_code=401, detail="Apple sign-in could not be verified")
+    sub = claims["sub"]
+    token_email = claims.get("email")
+    verified = str(claims.get("email_verified", "")).lower() == "true"
+    user = await db.users.find_one({"apple_sub": sub}, {"_id": 0})
+    if not user and token_email and verified:  # link to an existing email account
+        user = await db.users.find_one({"email": norm_email(token_email)}, {"_id": 0})
+        if user:
+            await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"apple_sub": sub}})
+    if not user:
+        email = norm_email(token_email or body.email) if (token_email or body.email) else None
+        if email and await db.users.find_one({"email": email}, {"_id": 1}):
+            email = None  # unverified collision: don't attach someone else's email
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        doc = {"user_id": user_id, "apple_sub": sub, "name": (body.full_name or "").strip() or "Friend",
+               "picture": None, "auth_provider": "apple", "created_at": now_utc().isoformat()}
+        if email:
+            doc["email"] = email
+        await db.users.insert_one(doc)
+        return await auth_response(user_id)
+    return await auth_response(user["user_id"])
 
 
 @api_router.get("/auth/me", response_model=User)
@@ -510,7 +589,13 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def startup():
-    await db.users.create_index("email", unique=True)
+    try:  # email is optional (Apple private sign-in), so uniqueness only applies when present
+        await db.users.drop_index("email_1")
+    except OperationFailure:
+        pass
+    await db.users.create_index("email", unique=True, name="email_unique_present",
+                                partialFilterExpression={"email": {"$type": "string"}})
+    await db.users.create_index("apple_sub", unique=True, partialFilterExpression={"apple_sub": {"$type": "string"}})
     await db.users.create_index("user_id", unique=True)
     await db.user_sessions.create_index("session_token", unique=True)
     await db.user_sessions.create_index("user_id")
