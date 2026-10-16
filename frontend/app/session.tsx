@@ -28,6 +28,7 @@ import { useAuth } from "@/src/auth";
 import { useSubscription } from "@/src/revenuecat";
 import { usePrefs } from "@/src/prefs";
 import { Press } from "@/src/components/press";
+import { VoiceChip } from "@/src/components/voice-picker";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
@@ -288,6 +289,14 @@ export default function Session() {
     setRunning((r) => !r);
   };
 
+  // Switching voice mid-session: pause and start again from the top with the new guide.
+  const restartForNewVoice = () => {
+    setRunning(false);
+    pauseAmbient();
+    setSpent(0);
+    setTotal(baseTotal);
+  };
+
   const toggleMute = () => {
     const next = !muted;
     const p = getNarrator();
@@ -446,6 +455,11 @@ export default function Session() {
         <View style={styles.track}>
           <View style={[styles.bar, { width: `${progress * 100}%` }]} />
         </View>
+        {params.scriptId && isSubscribed ? (
+          <View style={{ marginTop: spacing.lg }}>
+            <VoiceChip testID="session-voice-chip" onChange={restartForNewVoice} />
+          </View>
+        ) : null}
       </View>
 
       {params.scriptId ? (

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAiConsent } from "@/src/ai-consent";
 import { api, streamMeditation, type Script } from "@/src/api";
 import { Press } from "@/src/components/press";
+import { VoiceChip } from "@/src/components/voice-picker";
 import { useSubscription } from "@/src/revenuecat";
 import { usePrefs } from "@/src/prefs";
 import { storage } from "@/src/utils/storage";
@@ -47,6 +48,17 @@ export default function Generate() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [script, setScript] = useState<Script | null>(null);
+  // The last meditation, kept when "Change mood" is tapped so the person can go back to it.
+  const [prev, setPrev] = useState<{ text: string; script: Script; mood: string | null; minutes: number } | null>(null);
+  const restorePrev = () => {
+    if (!prev) return;
+    setText(prev.text);
+    setScript(prev.script);
+    setMood(prev.mood);
+    setMinutes(prev.minutes);
+    setError(null);
+    setPrev(null);
+  };
 
   const generate = async (over?: { mood: string; minutes: number; note: string }) => {
     const m = over?.mood ?? mood;
@@ -172,6 +184,12 @@ export default function Generate() {
               maxLength={300}
             />
           </View>
+          {isSubscribed ? (
+            <View style={[styles.pad, { marginTop: spacing.xl, alignItems: "flex-start" }]}>
+              <Text style={[styles.label, { marginTop: 0 }]}>{kids ? "Who reads the story?" : "Who guides you?"}</Text>
+              <VoiceChip testID="generate-voice-chip" />
+            </View>
+          ) : null}
           {error ? <Text style={[styles.err, styles.pad]} testID="generate-error">{error}</Text> : null}
         </KeyboardAwareScrollView>
       )}
@@ -183,7 +201,7 @@ export default function Generate() {
               <Feather name="play" size={18} color={colors.onBrandPrimary} />
               <Text style={styles.primaryText}>Begin session</Text>
             </Press>
-            <Press testID="generate-again-button" style={styles.secondary} onPress={() => { setText(""); setScript(null); }}>
+            <Press testID="generate-again-button" style={styles.secondary} onPress={() => { if (script) setPrev({ text, script, mood, minutes }); setText(""); setScript(null); }}>
               <Text style={styles.secondaryText}>Change mood</Text>
             </Press>
           </View>
@@ -192,6 +210,7 @@ export default function Generate() {
             <Text style={styles.primaryText}>Try again</Text>
           </Press>
         ) : (
+          <View style={{ gap: spacing.sm }}>
           <Press
             testID="generate-submit-button"
             style={[styles.primary, (!mood || busy) && { opacity: 0.45 }]}
@@ -205,6 +224,12 @@ export default function Generate() {
               </>
             )}
           </Press>
+          {prev && !busy ? (
+            <Press testID="generate-back-to-previous-button" style={styles.secondary} onPress={restorePrev}>
+              <Text style={styles.secondaryText} numberOfLines={1}>← Back to “{prev.script.title}”</Text>
+            </Press>
+          ) : null}
+          </View>
         )}
       </View>
     </View>
