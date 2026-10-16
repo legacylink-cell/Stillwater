@@ -58,3 +58,4 @@
 - Paywall links: Apple EULA, Privacy Policy, Terms
 - Backend hosts /api/legal/privacy and /api/legal/terms (HTML). Support email + URLs in frontend/src/legal.ts and backend SUPPORT_EMAIL
 - Remaining blocker: in-app account deletion (Apple 5.1.1(v))
+- DONE: In-app Delete account (Profile → Delete account modal) -> POST /api/auth/delete-account erases user/sessions/scripts/audio; Apple token revoke when APPLE_TEAM_ID/APPLE_KEY_ID/APPLE_PRIVATE_KEY env set (pending user keys). Tested iteration 11.

@@ -1,3 +1,4 @@
+import * as AppleAuthentication from "expo-apple-authentication";
 import * as LocalAuthentication from "expo-local-authentication";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
@@ -24,6 +25,7 @@ type AuthCtx = {
   register: (name: string, email: string, password: string) => Promise<void>;
   signInApple: (identityToken: string, fullName?: string | null, email?: string | null) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
@@ -150,6 +152,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [finishAuth],
   );
 
+  // Apple users re-confirm with Apple so the backend can revoke their Sign in with Apple tokens.
+  const deleteAccount = useCallback(async () => {
+    let code: string | null = null;
+    if (user?.apple_linked && Platform.OS === "ios" && (await AppleAuthentication.isAvailableAsync())) {
+      const cred = await AppleAuthentication.signInAsync();
+      code = cred.authorizationCode;
+    }
+    await api("/auth/delete-account", { method: "POST", body: { apple_authorization_code: code } });
+    await storage.removeItem(FACEID_KEY);
+    setFaceIdState(false);
+    await clear();
+  }, [user, clear]);
+
   const signOut = useCallback(async () => {
     try {
       await api("/auth/logout", { method: "POST" });
@@ -159,7 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ user, loading, locked, biometricLabel, faceIdEnabled, unlock, setFaceIdEnabled, signInEmail, register, signInApple, signOut }}
+      value={{ user, loading, locked, biometricLabel, faceIdEnabled, unlock, setFaceIdEnabled, signInEmail, register, signInApple, signOut, deleteAccount }}
     >
       {children}
     </Ctx.Provider>

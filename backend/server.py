@@ -62,6 +62,15 @@ class User(BaseModel):
     name: str
     picture: Optional[str] = None
     created_at: str
+    apple_linked: bool = False
+
+
+def to_user(doc: dict) -> User:
+    return User(**doc, apple_linked=bool(doc.get("apple_sub")))
+
+
+class DeleteAccountBody(BaseModel):
+    apple_authorization_code: Optional[str] = Field(default=None, max_length=2000)
 
 
 class RegisterBody(BaseModel):
@@ -160,7 +169,7 @@ async def get_current_user(request: Request) -> User:
     user = await db.users.find_one({"user_id": sess["user_id"]}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
-    return User(**user)
+    return to_user(user)
 
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -183,7 +192,7 @@ async def new_auth_session(user_id: str) -> str:
 async def auth_response(user_id: str) -> AuthResponse:
     token = await new_auth_session(user_id)
     user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password_hash": 0})
-    return AuthResponse(session_token=token, user=User(**user))
+    return AuthResponse(session_token=token, user=to_user(user))
 
 
 @api_router.post("/auth/register", response_model=AuthResponse, status_code=201)
@@ -262,6 +271,54 @@ async def logout(request: Request):
     if auth.startswith("Bearer "):
         await db.user_sessions.delete_one({"session_token": auth[7:].strip()})
     return {"ok": True}
+
+
+async def revoke_apple(code: str) -> bool:
+    """Revoke Sign in with Apple tokens (Apple 5.1.1(v)). Needs the Apple key env vars; skipped otherwise."""
+    team, key_id, p8 = (os.environ.get(k) for k in ("APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"))
+    if not (team and key_id and p8):
+        logger.warning("Apple revoke skipped: APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_PRIVATE_KEY not set")
+        return False
+    client_id = APPLE_AUDIENCES[0]
+    secret = jwt.encode(
+        {"iss": team, "iat": int(time.time()), "exp": int(time.time()) + 300, "aud": "https://appleid.apple.com", "sub": client_id},
+        p8.replace("\\n", "\n"), algorithm="ES256", headers={"kid": key_id})
+    async with httpx.AsyncClient(timeout=15) as http:
+        tok = await http.post("https://appleid.apple.com/auth/token", data={
+            "client_id": client_id, "client_secret": secret, "code": code, "grant_type": "authorization_code"})
+        if tok.status_code != 200:
+            logger.warning("Apple token exchange failed: %s", tok.text[:200])
+            return False
+        data = tok.json()
+        token, hint = (data["refresh_token"], "refresh_token") if data.get("refresh_token") else (data.get("access_token"), "access_token")
+        r = await http.post("https://appleid.apple.com/auth/revoke", data={
+            "client_id": client_id, "client_secret": secret, "token": token, "token_type_hint": hint})
+        return r.status_code == 200
+
+
+@api_router.post("/auth/delete-account")
+async def delete_account(body: DeleteAccountBody, request: Request):
+    user = await get_current_user(request)
+    uid = user.user_id
+    apple_revoked = False
+    if user.apple_linked and body.apple_authorization_code:
+        try:
+            apple_revoked = await revoke_apple(body.apple_authorization_code)
+        except Exception:  # noqa: BLE001
+            logger.exception("Apple revoke failed for %s", uid)
+    async for doc in db.scripts.find({"user_id": uid}, {"_id": 0}):
+        for k, v in doc.items():
+            if k.startswith("audio_") and k.endswith("_id") and v:
+                try:
+                    await audio_fs.delete(ObjectId(v))
+                except Exception:  # noqa: BLE001
+                    pass
+    await db.scripts.delete_many({"user_id": uid})
+    await db.med_sessions.delete_many({"user_id": uid})
+    await db.user_sessions.delete_many({"user_id": uid})
+    await db.users.delete_one({"user_id": uid})
+    logger.info("Deleted account %s (apple_revoked=%s)", uid, apple_revoked)
+    return {"ok": True, "apple_revoked": apple_revoked}
 
 
 # ---------- Sessions & Stats ----------
@@ -594,7 +651,7 @@ LEGAL_PAGES = {
 <h2>Face ID</h2>
 <p>Face ID is handled entirely by your device. We never receive or store biometric data.</p>
 <h2>Keeping and deleting your data</h2>
-<p>We keep your data while your account is active. To delete your account and all associated data, email us at <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a> and we will remove it.</p>
+<p>We keep your data while your account is active. You can delete your account and all associated data at any time in the app under Profile → Delete account. You can also email us at <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>
 <h2>Contact</h2>
 <p>Questions? Write to <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>
 """),

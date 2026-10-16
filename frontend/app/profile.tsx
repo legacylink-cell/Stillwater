@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Modal, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, tzOffset, type Stats } from "@/src/api";
@@ -20,7 +20,10 @@ export default function Profile() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, signOut, biometricLabel, faceIdEnabled, setFaceIdEnabled } = useAuth();
+  const { user, signOut, deleteAccount, biometricLabel, faceIdEnabled, setFaceIdEnabled } = useAuth();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [delError, setDelError] = useState<string | null>(null);
   const [faceIdMsg, setFaceIdMsg] = useState<string | null>(null);
   const { hasEntitlement, previewUnlocked, setPreviewUnlock } = useSubscription();
   const prefs = usePrefs();
@@ -172,7 +175,43 @@ export default function Profile() {
             </>
           )}
         </Press>
+        <Press testID="delete-account-button" style={styles.deleteLink} onPress={() => { setDelError(null); setConfirmDelete(true); }}>
+          <Text style={styles.deleteLinkText}>Delete account</Text>
+        </Press>
       </View>
+      <Modal visible={confirmDelete} transparent animationType="fade" onRequestClose={() => setConfirmDelete(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.sheet} testID="delete-account-modal">
+            <Text style={styles.sheetTitle}>Delete your account?</Text>
+            <Text style={styles.sheetBody}>
+              {"This permanently erases your account, meditations, stories, favorites and journey history. It can't be undone."}
+              {user?.apple_linked ? " You'll confirm with Apple first." : ""}
+              {"\n\n"}An active subscription is billed by Apple. Cancel it in your App Store settings.
+            </Text>
+            {delError ? <Text style={styles.delError} testID="delete-account-error">{delError}</Text> : null}
+            <Press
+              testID="delete-account-confirm"
+              style={styles.deleteBtn}
+              disabled={deleting}
+              onPress={async () => {
+                setDeleting(true);
+                setDelError(null);
+                try {
+                  await deleteAccount();
+                } catch (e: any) {
+                  if (e?.code !== "ERR_REQUEST_CANCELED") setDelError(e?.message || "We couldn't delete your account. Please try again.");
+                  setDeleting(false);
+                }
+              }}
+            >
+              {deleting ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.deleteBtnText}>Delete permanently</Text>}
+            </Press>
+            <Press testID="delete-account-cancel" style={styles.cancelBtn} disabled={deleting} onPress={() => setConfirmDelete(false)}>
+              <Text style={styles.cancelText}>Keep my account</Text>
+            </Press>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -232,4 +271,15 @@ const useStyles = makeStyles((c) => ({
     gap: spacing.sm,
   },
   logoutText: { color: c.error, fontSize: 16, fontWeight: "600" },
+  deleteLink: { height: 44, alignItems: "center", justifyContent: "center", marginTop: spacing.xs },
+  deleteLinkText: { color: c.muted, fontSize: 13, fontWeight: "600", textDecorationLine: "underline" },
+  backdrop: { flex: 1, backgroundColor: "rgba(20,20,18,0.45)", justifyContent: "flex-end" },
+  sheet: { backgroundColor: c.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.xl, paddingBottom: spacing["2xl"], gap: spacing.md },
+  sheetTitle: { fontFamily: fonts.display, fontSize: 22, color: c.onSurface },
+  sheetBody: { fontSize: 15, color: c.onSurfaceSecondary, lineHeight: 22, marginBottom: spacing.sm },
+  delError: { color: c.error, fontSize: 14 },
+  deleteBtn: { height: 56, borderRadius: radius.pill, backgroundColor: c.error, alignItems: "center", justifyContent: "center" },
+  deleteBtnText: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "600" },
+  cancelBtn: { height: 48, alignItems: "center", justifyContent: "center" },
+  cancelText: { color: c.onSurfaceSecondary, fontSize: 15, fontWeight: "600" },
 }));
