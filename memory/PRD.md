@@ -60,3 +60,6 @@
 - Remaining blocker: in-app account deletion (Apple 5.1.1(v))
 - DONE: In-app Delete account (Profile → Delete account modal) -> POST /api/auth/delete-account erases user/sessions/scripts/audio; Apple token revoke when APPLE_TEAM_ID/APPLE_KEY_ID/APPLE_PRIVATE_KEY env set (pending user keys). Tested iteration 11.
 - DONE (iteration 12): AI consent screen (/ai-consent, Apple 5.1.2(i)) gating generate + narration, Profile → Privacy switch; guest mode ("Try without an account": breathing + timers only); iPhone-only (supportsTablet=false); privacy policy names Anthropic/OpenAI.
+- DONE: Voice chip on create + session screens; "Back to previous meditation" after Change mood; distinct ocean sound.
+- DONE: FREE_FOR_ALL=true in src/revenuecat.tsx (all features free, Premium UI hidden). Kids breathing cards equal height.
+- DONE: Store assets at /app/store_assets (6 screenshots 1320x2868, icon, listing copy) served via /api/store-assets/*; support page /api/legal/support. Listing copy in /app/memory/app_store_listing.md

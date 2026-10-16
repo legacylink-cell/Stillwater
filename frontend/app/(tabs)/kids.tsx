@@ -123,8 +123,8 @@ export default function Kids() {
                 <View style={styles.gameIcon}>
                   <Feather name={g.icon as any} size={26} color={colors[g.fg]} />
                 </View>
-                <Text style={[styles.gameTitle, { color: colors[g.fg] }]}>{g.name}</Text>
-                <Text style={[styles.gameSub, { color: colors[g.fg] }]} numberOfLines={2}>{g.sub}</Text>
+                <Text style={[styles.gameTitle, { color: colors[g.fg] }]} numberOfLines={2}>{g.name}</Text>
+                <Text style={[styles.gameSub, { color: colors[g.fg] }]} numberOfLines={3}>{g.sub}</Text>
                 {!isSubscribed ? (
                   <View style={styles.gameLock}>
                     <Feather name="lock" size={14} color={colors[g.fg]} />
@@ -187,7 +187,7 @@ const useStyles = makeStyles((c) => ({
   gameGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   gameWide: { width: "100%" },
   gameHalf: { flexGrow: 1, flexBasis: "45%" },
-  game: { borderRadius: 28, padding: spacing.lg, minHeight: 150, gap: spacing.xs, overflow: "hidden" },
+  game: { flexGrow: 1, borderRadius: 28, padding: spacing.lg, minHeight: 150, gap: spacing.xs, overflow: "hidden" },
   gameIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: "rgba(255,255,255,0.65)", alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
   gameTitle: { fontFamily: fonts.kids, fontSize: 20 },
   gameSub: { fontSize: 13, opacity: 0.8, lineHeight: 18 },

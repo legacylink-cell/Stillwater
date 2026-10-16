@@ -636,6 +636,18 @@ async def root():
 SUPPORT_EMAIL = "moh_abouzeid@hotmail.com"
 
 LEGAL_PAGES = {
+    "support": ("Support", f"""
+<p>We're here to help with anything in Stillwater: sign-in, subscriptions, voices, kids stories or your data.</p>
+<h2>Contact us</h2>
+<p>Email <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>. We usually reply within 2 business days.</p>
+<h2>Common questions</h2>
+<p><b>How do I cancel or manage my subscription?</b> Open the Settings app on your iPhone → your name → Subscriptions → Stillwater.</p>
+<p><b>I already paid. How do I get Premium back?</b> Open Stillwater → Profile → Stillwater Premium → Restore purchases.</p>
+<p><b>How do I change the guide voice?</b> Tap the "Voice" chip on the create or session screen, or go to Profile → Guide voice.</p>
+<p><b>How do I turn off AI features?</b> Profile → Privacy → turn off "AI meditations &amp; voice".</p>
+<p><b>How do I delete my account?</b> Profile → Delete account. This permanently erases your data.</p>
+<p>Read our <a href="privacy">Privacy Policy</a> and <a href="terms">Terms of Use</a>.</p>
+"""),
     "privacy": ("Privacy Policy", f"""
 <p>Stillwater ("we") helps you meditate, breathe and wind down. This policy explains what we collect and why.</p>
 <h2>What we collect</h2>
@@ -674,7 +686,7 @@ LEGAL_PAGES = {
 
 
 @api_router.get("/legal/{page}")
-async def legal_page(page: Literal["privacy", "terms"]):
+async def legal_page(page: Literal["privacy", "terms", "support"]):
     title, body = LEGAL_PAGES[page]
     html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stillwater · {title}</title>
@@ -682,6 +694,20 @@ async def legal_page(page: Literal["privacy", "terms"]):
 h1{{font-weight:500}}h2{{font-size:18px;margin-top:28px}}a{{color:#5E7A5B}}</style></head>
 <body><h1>{title}</h1><p style="color:#8A8A80">Last updated June 2026</p>{body}</body></html>"""
     return HTMLResponse(html)
+
+
+STORE_ASSETS = Path("/app/store_assets")
+
+
+@api_router.get("/store-assets/{name:path}")
+async def store_asset(name: str):
+    """Download App Store screenshots/icon prepared for the listing (preview convenience)."""
+    path = (STORE_ASSETS / name).resolve()
+    if STORE_ASSETS.resolve() not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    media = {".zip": "application/zip", ".md": "text/plain; charset=utf-8"}.get(path.suffix, "image/png")
+    return Response(content=path.read_bytes(), media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="{path.name}"'})
 
 
 app.include_router(api_router)

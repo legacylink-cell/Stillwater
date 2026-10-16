@@ -9,6 +9,8 @@ import { storage } from "@/src/utils/storage";
 // PREVIEW-ONLY testing switch. `__DEV__` is false in published / App Store builds,
 // so this can never unlock Premium for real users.
 export const previewUnlockAvailable = __DEV__;
+// Launch period: every feature is free for everyone. Set to false to turn Premium back on.
+export const FREE_FOR_ALL = true;
 const PREVIEW_UNLOCK_KEY = "preview_unlock_all";
 
 const REVENUECAT_TEST_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
@@ -115,7 +117,7 @@ function useSubscriptionContext(userId: string | null) {
   const info = customerInfoQuery.data;
   const hasEntitlement = info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER] !== undefined;
   const previewUnlocked = previewUnlockAvailable && previewUnlock;
-  const isSubscribed = hasEntitlement || previewUnlocked;
+  const isSubscribed = FREE_FOR_ALL || hasEntitlement || previewUnlocked;
   const identityReady = !!info?.originalAppUserId && !info.originalAppUserId.startsWith("$RCAnonymousID:");
 
   return {

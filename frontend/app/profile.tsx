@@ -11,7 +11,7 @@ import { api, tzOffset, type Stats } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { contactSupport, openLink, PRIVACY_URL, TERMS_URL } from "@/src/legal";
 import { Press } from "@/src/components/press";
-import { previewUnlockAvailable, useSubscription } from "@/src/revenuecat";
+import { FREE_FOR_ALL, previewUnlockAvailable, useSubscription } from "@/src/revenuecat";
 import { usePrefs } from "@/src/prefs";
 import { voiceName } from "@/src/voices";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -133,6 +133,7 @@ export default function Profile() {
             </View>
           </View>
         </View>
+        {FREE_FOR_ALL ? null : (
         <Press testID="profile-premium-row" style={styles.premium} onPress={() => router.push("/paywall")}>
           <Feather name="feather" size={18} color={colors.onBrandPrimary} />
           <View style={{ flex: 1 }}>
@@ -147,6 +148,7 @@ export default function Profile() {
           </View>
           <Feather name="chevron-right" size={20} color={colors.onBrandPrimary} />
         </Press>
+        )}
         <Text style={styles.section}>Help & legal</Text>
         <View style={[styles.list, { marginTop: 0 }]}>
           {([
@@ -161,7 +163,7 @@ export default function Profile() {
             </Press>
           ))}
         </View>
-        {previewUnlockAvailable ? (
+        {previewUnlockAvailable && !FREE_FOR_ALL ? (
           <View style={styles.devBox} testID="preview-unlock-box">
             <View style={{ flex: 1 }}>
               <Text style={styles.devTitle}>Preview testing</Text>
