@@ -61,17 +61,35 @@ def rain(sec=26):
     return normalize(make_loop(bed + drops * 0.6), 0.5)
 
 
-def ocean(sec=26, wave_period=6.5):
-    n = sec * SR
-    t = np.arange(n) / SR
-    noise = rng.standard_normal(n)
-    brown = one_pole_lowpass(noise, 0.02)
-    hiss = one_pole_lowpass(noise, 0.15) - one_pole_lowpass(noise, 0.02)
-    # 4 waves across the loop; envelope periodic so loop stays smooth
-    periods = sec / round(sec / wave_period)
-    swell = (0.5 - 0.5 * np.cos(2 * np.pi * t / periods)) ** 1.6
-    sig = brown * (0.35 + 0.65 * swell) * 3 + hiss * swell ** 2 * 1.4
-    return normalize(make_loop(sig), 0.5)
+def ocean(waves=(9.0, 7.5, 10.0, 8.5)):
+    """Distinct from rain: slow waves that build, break and wash back, with quiet gaps between."""
+    sec = sum(waves) + 2  # +2s consumed by the loop crossfade
+    n = int(sec * SR)
+    out = np.zeros(n)
+    pos = 0.0
+    for i, period in enumerate(list(waves) + [waves[0]]):  # extra wave covers the crossfade tail
+        L = int(period * SR)
+        s = int(pos * SR)
+        if s >= n:
+            break
+        t = np.arange(L) / SR
+        noise = rng.standard_normal(L)
+        rumble = one_pole_lowpass(noise, 0.008) * 6        # deep low roar
+        body = one_pole_lowpass(noise, 0.05) * 1.6
+        foam = noise - one_pole_lowpass(noise, 0.25)        # bright fizz of the wash
+        rise, crash = 0.35 * period, 0.42 * period
+        build = np.clip(t / rise, 0, 1) ** 2.2
+        decay = np.exp(-np.clip(t - rise, 0, None) * 0.9)
+        swell = build * decay
+        hit = np.exp(-np.clip(t - crash, 0, None) * 2.2) * (t >= crash * 0.97) * np.clip((t - crash * 0.97) / 0.25, 0, 1)
+        wash = np.exp(-np.clip(t - crash, 0, None) * 0.4) * (t >= crash)
+        amp = rng.uniform(0.8, 1.05)
+        wave = amp * (rumble * swell + body * (swell * 0.6 + hit) + foam * wash * 0.22 * (1 + hit * 2))
+        e = min(n, s + L)
+        out[s:e] += wave[: e - s]
+        pos += period
+    quiet_bed = one_pole_lowpass(rng.standard_normal(n), 0.01) * 1.8  # faint sea between waves
+    return normalize(make_loop(out + quiet_bed), 0.75)
 
 
 def lullaby():
