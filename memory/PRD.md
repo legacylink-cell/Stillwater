@@ -72,3 +72,8 @@
 - NEW: Weekly reflection card on Journey (GET /api/reflection/week?tz_offset_min): 7-day minutes bars, moods (check-ins + meditation moods), deterministic gentle note (no AI cost).
 - NEW: iOS/Android home-icon quick actions (expo-quick-actions): "Calm now" → /calm-now, "Breathe" → /breathe; useQuickActionRouting in (tabs)/_layout. Native build only.
 - PENDING: switch in-app legal links to Netlify (famous-churros-221d34.netlify.app) once privacy/support/terms pages load (currently 404).
+- FIX (iter 17): sessions keep running with screen off/app backgrounded (removed AppState pause; lock-screen controls via setActiveForLockScreen; expo-audio enableBackgroundPlayback). Script auto-scrolls with voice progress (timer fallback), pauses 6s after manual drag.
+
+## Jun 2026
+- Legal-site folder regenerated cleanly (index landing + privacy/terms/support .html, links fixed for static hosting), zipped at /api/store-assets/legal-site.zip
+- iPhone test checklist + App Store privacy answers: store_assets/iphone_test_and_privacy.md

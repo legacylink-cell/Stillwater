@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, BackHandler, Modal, Platform, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, Modal, Platform, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -93,6 +93,11 @@ export default function Session() {
   const anchor = useRef<{ at: number; base: number }>({ at: 0, base: 0 });
   const finished = useRef(false);
   const voiceReq = useRef(0);
+  // Auto-scroll the script to follow the voice (or the timer when there's no voice).
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollBox = useRef({ view: 0, content: 0, userAt: 0 });
+  const titleRef = useRef("Meditation");
+  titleRef.current = script.data?.title ?? params.title ?? "Meditation";
   const [ambient, setAmbientState] = useState<Ambient>(
     (params.ambient as Ambient) || (params.audience === "kids" ? "lullaby" : "off"),
   );
@@ -138,6 +143,10 @@ export default function Session() {
       const { url } = await api<{ url: string }>(`/meditations/${params.scriptId}/audio?voice=${prefs.voice}`, { method: "POST" });
       if (req !== voiceReq.current) return;
       await prepareNarration(`${process.env.EXPO_PUBLIC_BACKEND_URL}${url}`);
+      try {
+        // Lock-screen controls keep narration playing with the screen off (required for long playback on Android).
+        getNarrator()?.setActiveForLockScreen(true, { title: titleRef.current, artist: "Stillwater" });
+      } catch {}
       setVoice("ready");
     } catch (e) {
       console.warn("[narration] failed to prepare voice", e);
@@ -181,17 +190,8 @@ export default function Session() {
     setVoice("off");
   };
 
-  // Pause everything when the app goes to the background.
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (st) => {
-      if (st !== "active" && !sleepRef.current) {
-        setRunning(false);
-        pauseAmbient();
-        if (voice === "ready") getNarrator()?.pause();
-      }
-    });
-    return () => sub.remove();
-  }, [voice]);
+  // The session keeps going with the screen off or the app in the background (voice, sounds and timer).
+  // The timer is time-based, so it catches up as soon as the app is visible again.
 
   // Android back button: stop the narration and leave.
   useEffect(() => {
@@ -284,10 +284,18 @@ export default function Session() {
       const s = anchor.current.base + Math.floor((Date.now() - anchor.current.at) / 1000);
       setSpent(Math.min(s, total));
       if (s >= total) finish(total);
+      // Follow along: keep the line being read near the top third. Pauses for 6s after the person scrolls.
+      const box = scrollBox.current;
+      const room = box.content - box.view;
+      if (room > 0 && Date.now() - box.userAt > 6000) {
+        const n = voice === "ready" ? getNarrator() : null;
+        const ratio = n && n.duration > 0 ? n.currentTime / n.duration : s / total;
+        scrollRef.current?.scrollTo({ y: Math.max(0, Math.min(room, ratio * box.content - box.view * 0.3)), animated: true });
+      }
     }, 250);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, total]);
+  }, [running, total, voice]);
 
   const toggle = () => {
     if (!running) {
@@ -481,7 +489,16 @@ export default function Session() {
       </View>
 
       {params.scriptId ? (
-        <ScrollView style={styles.script} contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.script}
+          contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}
+          onLayout={(e) => (scrollBox.current.view = e.nativeEvent.layout.height)}
+          onContentSizeChange={(_, h) => (scrollBox.current.content = h)}
+          onScrollBeginDrag={() => (scrollBox.current.userAt = Date.now())}
+          scrollEventThrottle={64}
+          testID="session-script-scroll"
+        >
           {script.isLoading ? (
             <ActivityIndicator color={colors.brandPrimary} />
           ) : script.isError ? (
