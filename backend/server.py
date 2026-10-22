@@ -760,7 +760,7 @@ async def root():
     return {"message": "Stillwater API"}
 
 
-SUPPORT_EMAIL = "moh_abouzeid@hotmail.com"
+SUPPORT_EMAIL = "design@mozeid.com"
 
 LEGAL_PAGES = {
     "support": ("Support", f"""
