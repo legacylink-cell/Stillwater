@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Modal, ScrollView, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Platform, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAiConsent } from "@/src/ai-consent";
-import { api, tzOffset, type Stats } from "@/src/api";
+import { api, tzOffset, type Stats, type Usage } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { contactSupport, openLink, PRIVACY_URL, TERMS_URL } from "@/src/legal";
 import { Press } from "@/src/components/press";
@@ -26,7 +26,8 @@ export default function Profile() {
   const [deleting, setDeleting] = useState(false);
   const [delError, setDelError] = useState<string | null>(null);
   const [faceIdMsg, setFaceIdMsg] = useState<string | null>(null);
-  const { hasEntitlement, previewUnlocked, setPreviewUnlock } = useSubscription();
+  const { hasEntitlement, previewUnlocked, setPreviewUnlock, isSubscribed } = useSubscription();
+  const usage = useQuery({ queryKey: ["usage"], queryFn: () => api<Usage>("/usage") });
   const prefs = usePrefs();
   const aiConsent = useAiConsent();
   const [busy, setBusy] = useState(false);
@@ -149,6 +150,27 @@ export default function Profile() {
           <Feather name="chevron-right" size={20} color={colors.onBrandPrimary} />
         </Press>
         )}
+        {isSubscribed && usage.data ? (
+          <View style={styles.meter} testID="profile-usage-meter">
+            <View style={styles.meterTop}>
+              <Text style={styles.meterLabel}>New meditations this month</Text>
+              <Text style={styles.meterValue} testID="profile-usage-value">
+                {usage.data.month_used} of {usage.data.month_limit}
+              </Text>
+            </View>
+            <View style={styles.meterTrack}>
+              <View style={[styles.meterFill, { width: `${Math.min(100, (usage.data.month_used / usage.data.month_limit) * 100)}%` }]} />
+            </View>
+            <Text style={styles.meterSub}>
+              Refreshes on {new Date(`${usage.data.resets_on}T00:00:00Z`).toLocaleDateString(undefined, { month: "long", day: "numeric", timeZone: "UTC" })}. Saved meditations replay anytime.
+            </Text>
+          </View>
+        ) : null}
+        {hasEntitlement && Platform.OS === "ios" ? (
+          <Press testID="profile-manage-subscription" style={styles.manageLink} onPress={() => Linking.openURL("https://apps.apple.com/account/subscriptions")}>
+            <Text style={styles.manageText}>Manage subscription</Text>
+          </Press>
+        ) : null}
         <Text style={styles.section}>Help & legal</Text>
         <View style={[styles.list, { marginTop: 0 }]}>
           {([
@@ -238,6 +260,15 @@ export default function Profile() {
 }
 
 const useStyles = makeStyles((c) => ({
+  meter: { marginTop: spacing.md, padding: spacing.lg, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, gap: spacing.sm },
+  meterTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  meterLabel: { fontSize: 14, fontWeight: "600", color: c.onSurface },
+  meterValue: { fontSize: 14, fontWeight: "600", color: c.brandPrimary },
+  meterTrack: { height: 6, borderRadius: 3, backgroundColor: c.border, overflow: "hidden" },
+  meterFill: { height: 6, borderRadius: 3, backgroundColor: c.brandPrimary },
+  meterSub: { fontSize: 12, color: c.muted, lineHeight: 17 },
+  manageLink: { height: 44, alignItems: "center", justifyContent: "center" },
+  manageText: { fontSize: 13, fontWeight: "600", color: c.onSurfaceSecondary, textDecorationLine: "underline" },
   root: { flex: 1, backgroundColor: c.surface },
   section: { fontSize: 13, fontWeight: "600", color: c.muted, marginTop: spacing.xl, marginBottom: spacing.sm, letterSpacing: 0.4 },
   miniChip: { flexShrink: 0, height: 32, minWidth: 40, paddingHorizontal: spacing.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },

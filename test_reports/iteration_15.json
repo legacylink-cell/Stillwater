@@ -1,0 +1,33 @@
+{
+  "summary": "App Store submission feature set — ALL requested checks PASS. Backend (pytest 8/8): GET /api/usage returns correct {free_tries_used, free_tries_limit=3, month_used=26, month_limit=30, resets_on='2026-11-01'} for user_test0001 and matches Mongo count; 401 without auth. POST /api/meditations/{id}/report: 200 {ok:true} for owner + inserts db.reports doc + flags script.reported=true; 404 for another user's script (test_session_token_456 against user_test0001 script) and unknown id; 401 without auth. GET /api/legal/terms contains 'flag icon' + 'report' mentioning in-session reporting (server.py L729). Frontend (mobile viewport 390x844): [Subscribed with test_session_token_123 + preview_unlock_all=true] profile-usage-meter visible, profile-usage-value='26 of 30' matching GET /api/usage month_used=26, meter text 'Refreshes on November 1. Saved meditations replay anytime.' matches resets_on 2026-11-01; profile-manage-subscription hidden on web (Platform.OS!=='ios') — behaves as designed, cannot UI-test iOS-only link in web preview but code path is correct (profile.tsx L169-173). [Non-subscribed test_session_token_456] profile-usage-meter HIDDEN ✓. [Session report flow] /session?scriptId=<existing> renders session-report-button (flag icon); tap opens session-report-modal; session-report-cancel closes modal; re-tap + session-report-confirm → 'Thank you' title + session-report-close; close dismisses modal. POST request fired successfully. Regression: paywall-screen renders with paywall-price-monthly='$9.99' + paywall-price-annual='$79.99'; non-sub generate-free-tries='3 of 3 free meditations left, with the calm voice included.' + generate-voice-chip HIDDEN; sub generate-voice-chip VISIBLE + generate-free-tries HIDDEN. No red screens, no deprecated expo packages observed in profile.tsx/session.tsx surfaces, text wrapped in <Text>, touch targets ≥44pt (iconBtn, premium row, meter).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_15.json",
+    "/app/test_reports/pytest/report_usage_results.xml",
+    "/app/backend/tests/test_report_usage.py"
+  ],
+  "action_items": [
+    "Manage subscription link is iOS-only (Platform.OS === 'ios') and renders Linking.openURL('https://apps.apple.com/account/subscriptions') — verify on a real iPhone/sandbox before App Store review. Not testable in the web preview.",
+    "(Pre-existing from iteration 14) The paywall 7-day trial label still depends on RevenueCat introPrice which is missing on the Test Store web SDK. Verify in Apple StoreKit sandbox before submission."
+  ],
+  "critical_code_review_comments": [
+    "server.py L482-492 /report: ownership is enforced via {id, user_id} filter — correct. db.reports stores title+content snapshot at report time which is good for moderation forensics. No rate limit on reporting; a malicious signed-in user could spam reports on their own scripts. Consider a daily cap or dedup by script_id+user_id.",
+    "server.py L491: `scripts.update_one({id})` is NOT scoped by user_id (unlike line 486). Harmless because the preceding find already proved ownership, but tightening to {id, user_id} would be defense-in-depth.",
+    "profile.tsx L153-168 meter: divides by month_limit without guarding against zero — month_limit is a server constant (30) so safe, but a cast/guard would prevent future divide-by-zero.",
+    "profile.tsx L165 refresh date: toLocaleDateString with timeZone='UTC' can display one day earlier than the user's local calendar in late-month UTC->local shifts. Low-impact copy. Not a bug.",
+    "session.tsx L80-86 sendReport: swallows all errors silently (sets state to 'done' regardless of HTTP outcome). If the POST fails (e.g. 401 after token expiry), the user sees a false 'Thank you'. Consider surfacing a soft error toast or at minimum detecting non-2xx."
+  ],
+  "updated_files": ["/app/backend/tests/test_report_usage.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% of web-testable checks (iOS-only Manage link not applicable to web)"},
+  "seed_data_creation": "No seed changes. One TEST_ prefixed script inserted per report-success test case and cleaned up in fixture teardown (also removes db.reports entries). Existing seeded users user_test0001 and user_test0002 used as-is.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Subscribed UI testing on web still requires localStorage.setItem('preview_unlock_all', JSON.stringify(true)) alongside test_session_token_123 because RevenueCat Web entitlement sync is unreliable (unchanged from iteration 14). The Manage subscription link only renders on iOS native; do NOT expect it on web. For the session report flow, use any script id returned by GET /api/meditations with the owner's Bearer token; the script must belong to the same user. Backend tests at /app/backend/tests/test_report_usage.py run cleanly without pytest-xdist concerns (each test uses a fresh script id).",
+  "rca_of_issue": "N/A — no new issues. All App Store submission features (usage meter, report flow, legal/terms language) work correctly end-to-end. Only prior-known iOS-exclusive feature (Manage subscription) is correctly gated and not web-testable by design."
+}

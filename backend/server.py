@@ -479,6 +479,20 @@ async def list_scripts(request: Request, audience: Optional[Audience] = None, fa
     return [Script(**d) for d in docs]
 
 
+@api_router.post("/meditations/{script_id}/report")
+async def report_script(script_id: str, request: Request):
+    """Lets people flag AI-generated content; stored for review by the app owner."""
+    user = await get_current_user(request)
+    s = await db.scripts.find_one({"id": script_id, "user_id": user.user_id}, {"_id": 0, "title": 1, "content": 1})
+    if not s:
+        raise HTTPException(status_code=404, detail="Not found")
+    await db.reports.update_one({"script_id": script_id, "user_id": user.user_id},
+                                {"$setOnInsert": {"title": s["title"], "content": s["content"], "created_at": now_utc().isoformat()}},
+                                upsert=True)
+    await db.scripts.update_one({"id": script_id, "user_id": user.user_id}, {"$set": {"reported": True}})
+    return {"ok": True}
+
+
 @api_router.patch("/meditations/{script_id}/favorite", response_model=Script)
 async def set_favorite(script_id: str, body: FavoriteBody, request: Request):
     user = await get_current_user(request)
@@ -713,7 +727,7 @@ LEGAL_PAGES = {
 <p>Stillwater Premium is an auto-renewing subscription billed through your Apple ID. A free trial, when offered, converts to a paid subscription unless you cancel at least 24 hours before it ends. Manage or cancel anytime in your App Store account settings.</p>
 <p>Fair use: Premium includes up to 30 new AI meditations or stories per calendar month. Saved meditations and favorites can be replayed without limit. Free accounts can try 3 AI meditations.</p>
 <h2>AI-generated content</h2>
-<p>Meditations and stories are written by AI for personal use. We aim to keep them calm and age-appropriate, but they may occasionally be imperfect. Parents should supervise children's use.</p>
+<p>Meditations and stories are written by AI for personal use. We aim to keep them calm and age-appropriate, but they may occasionally be imperfect. Parents should supervise children's use. If anything feels inappropriate, tap the flag icon on the session screen to report it and we will review it.</p>
 <h2>Your account</h2>
 <p>Keep your login details safe. You may stop using the app and request account deletion at any time.</p>
 <h2>Contact</h2>

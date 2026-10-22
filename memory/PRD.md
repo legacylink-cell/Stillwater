@@ -64,3 +64,5 @@
 - DONE: FREE_FOR_ALL=true in src/revenuecat.tsx (all features free, Premium UI hidden). Kids breathing cards equal height.
 - DONE: Store assets at /app/store_assets (6 screenshots 1320x2868, icon, listing copy) served via /api/store-assets/*; support page /api/legal/support. Listing copy in /app/memory/app_store_listing.md
 - DONE: Premium relaunched (FREE_FOR_ALL=false). RevenueCat $9.99/mo, $79.99/yr, 7-day trial. Free users: 3 lifetime AI meditations (free_try flag, voice included), kids = Premium. Fair use: 30 new AI meditations/stories per calendar month (server 429). GET /api/usage. Server 402 when free tries used.
+- DONE (iter 15): Profile usage meter (subscribers), Manage subscription link (iOS), Report content flag on session (POST /api/meditations/{id}/report → db.reports, deduped).
+- NOT DONE by design: server-side premium checks (RevenueCat playbook forbids server-enforced premium). Legal links stay on own server /api/legal/* until Netlify site serves all pages.

@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, BackHandler, Platform, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, AppState, BackHandler, Modal, Platform, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -75,6 +75,17 @@ export default function Session() {
   });
 
   const [running, setRunning] = useState(false);
+  // Report AI-generated content that feels inappropriate (Apple guideline 1.2 / 4.7 safety).
+  const [report, setReport] = useState<null | "ask" | "sending" | "done" | "error">(null);
+  const sendReport = async () => {
+    setReport("sending");
+    try {
+      await api(`/meditations/${params.scriptId}/report`, { method: "POST", body: {} });
+      setReport("done");
+    } catch {
+      setReport("error");
+    }
+  };
   const [spent, setSpent] = useState(0); // seconds elapsed
   const [done, setDone] = useState<null | { secs: number; ok: boolean; guest?: boolean }>(null);
   const [voice, setVoice] = useState<"off" | "loading" | "ready" | "error" | "locked" | "consent">(params.scriptId ? "loading" : "off");
@@ -391,6 +402,11 @@ export default function Session() {
         </Text>
         <View style={styles.topRight}>
           {params.scriptId && script.data ? (
+            <Press testID="session-report-button" style={styles.iconBtn} onPress={() => setReport("ask")} accessibilityLabel="Report this content">
+              <Feather name="flag" size={19} color={colors.muted} />
+            </Press>
+          ) : null}
+          {params.scriptId && script.data ? (
             <Press
               testID="session-favorite-button"
               style={styles.iconBtn}
@@ -539,11 +555,47 @@ export default function Session() {
           </Press>
         ) : null}
       </View>
+      <Modal visible={report !== null} transparent animationType="fade" onRequestClose={() => setReport(null)}>
+        <View style={styles.reportBackdrop}>
+          <View style={styles.reportSheet} testID="session-report-modal">
+            <Text style={styles.reportTitle}>{report === "done" ? "Thank you" : "Report this content?"}</Text>
+            <Text style={styles.reportBody}>
+              {report === "done"
+                ? "We've received your report and will review this meditation. You can close it anytime."
+                : report === "error"
+                  ? "We couldn't send your report. Check your connection and try again, or email us from Profile → Contact support."
+                  : "If anything in this AI-written meditation or story felt upsetting, inappropriate or wrong, let us know and we'll review it."}
+            </Text>
+            {report === "done" ? (
+              <Press testID="session-report-close" style={styles.reportPrimary} onPress={() => setReport(null)}>
+                <Text style={styles.reportPrimaryText}>Close</Text>
+              </Press>
+            ) : (
+              <>
+                <Press testID="session-report-confirm" style={styles.reportPrimary} disabled={report === "sending"} onPress={sendReport}>
+                  {report === "sending" ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.reportPrimaryText}>Send report</Text>}
+                </Press>
+                <Press testID="session-report-cancel" style={styles.reportCancel} onPress={() => setReport(null)}>
+                  <Text style={styles.reportCancelText}>Cancel</Text>
+                </Press>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const useStyles = makeStyles((c) => ({
+  reportBackdrop: { flex: 1, backgroundColor: "rgba(20,20,18,0.45)", justifyContent: "flex-end" },
+  reportSheet: { backgroundColor: c.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.xl, paddingBottom: spacing["2xl"], gap: spacing.md },
+  reportTitle: { fontFamily: fonts.display, fontSize: 22, color: c.onSurface },
+  reportBody: { fontSize: 15, lineHeight: 22, color: c.onSurfaceSecondary },
+  reportPrimary: { height: 56, borderRadius: radius.pill, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
+  reportPrimaryText: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "600" },
+  reportCancel: { height: 44, alignItems: "center", justifyContent: "center" },
+  reportCancelText: { color: c.onSurfaceSecondary, fontSize: 15, fontWeight: "600" },
   root: { flex: 1, backgroundColor: c.surface },
   fill: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   center: { alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.xl },
