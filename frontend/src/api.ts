@@ -39,7 +39,16 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   return res.json();
 }
 
-export type User = { user_id: string; email?: string | null; name: string; picture?: string | null; apple_linked?: boolean };
+export type User = { user_id: string; email?: string | null; name: string; picture?: string | null; apple_linked?: boolean; has_about?: boolean };
+
+export type AboutMe = {
+  reasons: ("stress" | "sleep" | "parenting" | "focus" | "connection" | "grief")[];
+  role: string | null;
+  weighs: string | null;
+  whole: string | null;
+  style: "gentle" | "direct" | "spiritual" | "practical" | null;
+  kids: { name: string; age: number }[];
+};
 export type MedSession = {
   id: string;
   kind: "meditation" | "breathing" | "ai";

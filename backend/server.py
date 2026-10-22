@@ -63,10 +63,11 @@ class User(BaseModel):
     picture: Optional[str] = None
     created_at: str
     apple_linked: bool = False
+    has_about: bool = False
 
 
 def to_user(doc: dict) -> User:
-    return User(**doc, apple_linked=bool(doc.get("apple_sub")))
+    return User(**doc, apple_linked=bool(doc.get("apple_sub")), has_about=bool(doc.get("about")))
 
 
 class DeleteAccountBody(BaseModel):
@@ -338,6 +339,8 @@ async def delete_account(body: DeleteAccountBody, request: Request):
                     pass
     await db.scripts.delete_many({"user_id": uid})
     await db.med_sessions.delete_many({"user_id": uid})
+    await db.checkins.delete_many({"user_id": uid})
+    await db.reports.delete_many({"user_id": uid})
     await db.user_sessions.delete_many({"user_id": uid})
     await db.users.delete_one({"user_id": uid})
     logger.info("Deleted account %s (apple_revoked=%s)", uid, apple_revoked)
@@ -415,6 +418,79 @@ async def get_usage(request: Request):
     return await usage_for(user.user_id)
 
 
+# ---------- About me (personalization) + check-ins ----------
+class KidInfo(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
+    age: int = Field(ge=0, le=18)
+
+
+class AboutMe(BaseModel):
+    reasons: List[Literal["stress", "sleep", "parenting", "focus", "connection", "grief"]] = Field(default_factory=list, max_length=6)
+    role: Optional[str] = Field(default=None, max_length=60)
+    weighs: Optional[str] = Field(default=None, max_length=300)
+    whole: Optional[str] = Field(default=None, max_length=300)
+    style: Optional[Literal["gentle", "direct", "spiritual", "practical"]] = None
+    kids: List[KidInfo] = Field(default_factory=list, max_length=6)
+
+
+class CheckinBody(BaseModel):
+    mood: str = Field(min_length=1, max_length=30)
+
+
+@api_router.get("/me/about")
+async def get_about(request: Request):
+    user = await get_current_user(request)
+    doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0, "about": 1})
+    return (doc or {}).get("about") or {}
+
+
+@api_router.put("/me/about")
+async def put_about(body: AboutMe, request: Request):
+    user = await get_current_user(request)
+    await db.users.update_one({"user_id": user.user_id}, {"$set": {"about": body.model_dump()}})
+    return body.model_dump()
+
+
+@api_router.post("/checkins")
+async def add_checkin(body: CheckinBody, request: Request):
+    user = await get_current_user(request)
+    doc = {"id": uuid.uuid4().hex, "user_id": user.user_id, "mood": body.mood.strip().lower(), "created_at": now_utc().isoformat()}
+    await db.checkins.insert_one(dict(doc))
+    return doc
+
+
+@api_router.get("/checkins")
+async def list_checkins(request: Request, limit: int = 7):
+    user = await get_current_user(request)
+    return await db.checkins.find({"user_id": user.user_id}, {"_id": 0}).sort("created_at", -1).to_list(max(1, min(limit, 30)))
+
+
+async def personal_context(uid: str) -> str:
+    """Short context from 'About me' and recent check-ins so meditations feel written for this person."""
+    doc = await db.users.find_one({"user_id": uid}, {"_id": 0, "about": 1}) or {}
+    a = doc.get("about") or {}
+    bits = []
+    if a.get("reasons"):
+        bits.append("They came to Stillwater for: " + ", ".join(a["reasons"]) + ".")
+    if a.get("role"):
+        bits.append(f"Their role in life: {a['role']}.")
+    if a.get("weighs"):
+        bits.append(f"What weighs on them lately: {a['weighs']}.")
+    if a.get("whole"):
+        bits.append(f"What helps them feel whole: {a['whole']}.")
+    if a.get("style"):
+        bits.append(f"Preferred guidance style: {a['style']}.")
+    if a.get("kids"):
+        bits.append("Their children: " + ", ".join(f"{k['name']} ({k['age']})" for k in a["kids"]) + ".")
+    recent = await db.checkins.find({"user_id": uid}, {"_id": 0, "mood": 1}).sort("created_at", -1).to_list(5)
+    if recent:
+        bits.append("Their recent check-in moods, newest first: " + ", ".join(c["mood"] for c in recent) + ".")
+    if not bits:
+        return ""
+    return ("\n\nAbout the listener (use gently and naturally, never list it back; help them feel connected, "
+            "whole and aware of the present moment): " + " ".join(bits))
+
+
 @api_router.post("/meditations/generate")
 async def generate_script(body: GenerateRequest, request: Request):
     user = await get_current_user(request)
@@ -434,6 +510,7 @@ async def generate_script(body: GenerateRequest, request: Request):
         prompt = f"Mood right now: {body.mood}. Duration: {body.duration_min} minutes."
         if body.note:
             prompt += f" What's on my mind: {body.note}"
+        prompt += await personal_context(user.user_id)
 
     chat = LlmChat(api_key=EMERGENT_LLM_KEY, session_id=f"med_{script_id}",
                    system_message=KIDS_PROMPT if kids else SYSTEM_PROMPT) \
@@ -703,11 +780,12 @@ LEGAL_PAGES = {
 <h2>What we collect</h2>
 <ul>
 <li><b>Account details</b>: your name and email address, or the details Apple shares when you use Sign in with Apple.</li>
-<li><b>Practice data</b>: the moods you choose, meditations and stories you create, your sessions, streaks, favorites and settings such as voice and sound volume.</li>
+<li><b>Practice data</b>: the moods you choose, meditations and stories you create, your sessions, streaks, favorites, check-ins and settings such as voice and sound volume.</li>
+<li><b>About me (optional)</b>: answers you choose to give, such as what brings you here, your role, what weighs on you, your preferred style and your children's first names and ages. You can edit or clear them anytime in Profile → About me.</li>
 <li><b>Purchases</b>: if you subscribe, Apple handles payment. We only receive your subscription status, through our subscription provider RevenueCat.</li>
 </ul>
 <h2>How we use it</h2>
-<p>We use your data only to run the app: to sign you in, create personalized meditations and bedtime stories, play narration, and show your history. Only after you tap Allow on the in-app AI permission screen, your chosen mood, length and optional note are sent to Anthropic (Claude) to write the script, and the script text is sent to OpenAI to create the narration audio. Your name, email and account details are not sent. You can withdraw this permission anytime in Profile → Privacy. We do not sell your data and we do not use it for advertising or tracking.</p>
+<p>We use your data only to run the app: to sign you in, create personalized meditations and bedtime stories, play narration, and show your history. Only after you tap Allow on the in-app AI permission screen, your chosen mood, length and optional note, together with your About me answers and recent check-in moods, are sent to Anthropic (Claude) to write the script, and the script text is sent to OpenAI to create the narration audio. Your name, email and account details are not sent. You can withdraw this permission anytime in Profile → Privacy. We do not sell your data and we do not use it for advertising or tracking.</p>
 <h2>Using Stillwater without an account</h2>
 <p>You can try breathing exercises and timers without an account. In that case nothing is stored on our servers.</p>
 <h2>Children</h2>

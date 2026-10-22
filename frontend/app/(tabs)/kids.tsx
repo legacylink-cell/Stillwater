@@ -42,6 +42,16 @@ export default function Kids() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: bottomChrome + spacing.xl }} showsVerticalScrollIndicator={false}>
+        <Press testID="kids-calm-now-button" style={styles.calmNow} onPress={() => router.push("/calm-now")}>
+          <View style={styles.calmIcon}>
+            <Feather name="wind" size={24} color={colors.kidsNight} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.calmTitle}>Meltdown? Calm now</Text>
+            <Text style={styles.calmSub}>90 seconds: what to say, breathe together, steady yourself</Text>
+          </View>
+          <Feather name="chevron-right" size={22} color={colors.onKidsNight} />
+        </Press>
         {!isSubscribed ? (
           <Press testID="kids-unlock-banner" style={styles.lock} onPress={() => (guest ? exitGuest() : router.push("/paywall"))}>
             <Feather name="lock" size={18} color={colors.onKidsNight} />
@@ -144,6 +154,10 @@ const useStyles = makeStyles((c) => ({
   sky: { position: "absolute", top: 0, left: 0, right: 0, height: 420 },
   header: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl, minHeight: 170, justifyContent: "flex-end", overflow: "hidden" },
   title: { fontFamily: fonts.kids, fontSize: 38, color: c.onKidsSky },
+  calmNow: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderRadius: 28, backgroundColor: c.kidsNight, marginBottom: spacing.lg, minHeight: 88 },
+  calmIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.kidsSun, alignItems: "center", justifyContent: "center" },
+  calmTitle: { fontFamily: fonts.kids, fontSize: 20, color: c.onKidsNight },
+  calmSub: { fontSize: 13, lineHeight: 18, color: c.onKidsNight, opacity: 0.8, marginTop: 2 },
   sub: { fontFamily: fonts.kids, fontSize: 15, color: c.onKidsSky, opacity: 0.75, marginTop: spacing.xs },
   lock: {
     flexDirection: "row",

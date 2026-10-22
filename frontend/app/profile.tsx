@@ -11,6 +11,7 @@ import { api, tzOffset, type Stats, type Usage } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { contactSupport, openLink, PRIVACY_URL, TERMS_URL } from "@/src/legal";
 import { Press } from "@/src/components/press";
+import { Reminders } from "@/src/components/reminders-settings";
 import { FREE_FOR_ALL, previewUnlockAvailable, useSubscription } from "@/src/revenuecat";
 import { usePrefs } from "@/src/prefs";
 import { voiceName } from "@/src/voices";
@@ -89,6 +90,18 @@ export default function Profile() {
             />
           </View>
         </View>
+        <Text style={styles.section}>You</Text>
+        <View style={[styles.list, { marginTop: 0 }]}>
+          <Press testID="profile-about-row" style={styles.row} onPress={() => router.push("/about-me")}>
+            <Feather name="user" size={18} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>About me</Text>
+              <Text style={styles.devSub}>Shapes every meditation to you</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
+          </Press>
+        </View>
+        <Reminders />
         <Text style={styles.section}>Privacy</Text>
         <View style={[styles.list, { marginTop: 0 }]}>
           <View style={styles.row}>

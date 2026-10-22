@@ -80,6 +80,21 @@ export function stopSample() {
   samplePlayer = null;
 }
 
+// ---------- Short bundled clips (Calm now) ----------
+let clipPlayer: AudioPlayer | null = null;
+
+export async function playClip(source: number) {
+  stopClip();
+  await ensureAudioMode();
+  clipPlayer = createAudioPlayer(source);
+  clipPlayer.play();
+}
+
+export function stopClip() {
+  release(clipPlayer);
+  clipPlayer = null;
+}
+
 function applyVolume() {
   if (ambientPlayer && ambientKind !== "off") ambientPlayer.volume = ambientLevel * SOUND_GAIN[ambientKind];
 }

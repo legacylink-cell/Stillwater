@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +13,7 @@ import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";
+import { storage } from "@/src/utils/storage";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const HERO =
@@ -31,6 +33,16 @@ export default function Home() {
   const { user, guest, exitGuest } = useAuth();
   const { isSubscribed } = useSubscription();
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => api<Usage>("/usage"), enabled: !!user });
+
+  // Gently offer "About me" once after sign-up so meditations can feel personal.
+  useEffect(() => {
+    if (!user || user.has_about) return;
+    storage.getItem<boolean>("about_me_prompted", false).then((seen) => {
+      if (seen) return;
+      storage.setItem("about_me_prompted", true);
+      router.push("/about-me");
+    });
+  }, [user, router]);
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`), enabled: !!user });
   const first = user?.name?.split(" ")[0] ?? "friend";
@@ -120,6 +132,19 @@ export default function Home() {
             <Feather name="chevron-right" size={20} color={colors.muted} />
           </Press>
 
+          <View style={styles.quickActions}>
+            <Press testID="home-calm-now-button" style={styles.qa} onPress={() => router.push("/calm-now")}>
+              <Feather name="wind" size={18} color={colors.brandPrimary} />
+              <Text style={styles.qaText}>Meltdown? Calm now</Text>
+            </Press>
+            {!guest ? (
+              <Press testID="home-checkin-button" style={styles.qa} onPress={() => router.push("/checkin")}>
+                <Feather name="message-circle" size={18} color={colors.brandPrimary} />
+                <Text style={styles.qaText}>How are you, really?</Text>
+              </Press>
+            ) : null}
+          </View>
+
           <View style={styles.today} testID="home-today-status">
             <Feather name={stats.data?.today_done ? "check-circle" : "circle"} size={18} color={colors.brandPrimary} />
             <Text style={styles.todayText}>
@@ -199,6 +224,9 @@ const useStyles = makeStyles((c) => ({
   },
   heroCtaText: { color: c.onSurface, fontWeight: "600", fontSize: 15 },
   heroFree: { color: c.onSurfaceInverse, fontSize: 13, fontWeight: "600", marginTop: spacing.sm, opacity: 0.9 },
+  quickActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg },
+  qa: { flex: 1, minHeight: 56, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
+  qaText: { flex: 1, fontSize: 14, fontWeight: "600", color: c.onSurface },
   section: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface, marginTop: spacing["2xl"], marginBottom: spacing.md },
   quickRow: { paddingHorizontal: spacing.xl, gap: spacing.md },
   quick: {

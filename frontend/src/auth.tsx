@@ -1,5 +1,6 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as LocalAuthentication from "expo-local-authentication";
+import { clearReminders } from "@/src/reminders";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
 
@@ -179,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       code = cred.authorizationCode;
     }
     await api("/auth/delete-account", { method: "POST", body: { apple_authorization_code: code } });
+    await clearReminders().catch(() => {});
     await storage.removeItem(FACEID_KEY);
     setFaceIdState(false);
     await clear();

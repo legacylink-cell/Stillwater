@@ -32,7 +32,7 @@ export default function Generate() {
   const freeLeft = usage.data ? Math.max(0, usage.data.free_tries_limit - usage.data.free_tries_used) : null;
   const [limit, setLimit] = useState<{ text: string; status: 402 | 429 } | null>(null);
   const prefs = usePrefs();
-  const { audience, preset } = useLocalSearchParams<{ audience?: string; preset?: string }>();
+  const { audience, preset, mood: moodParam } = useLocalSearchParams<{ audience?: string; preset?: string; mood?: string }>();
   const consent = useAiConsent();
   const kids = audience === "kids";
   const bedtime = kids && preset === "bedtime";
@@ -49,7 +49,7 @@ export default function Generate() {
   }, [consent.loaded, consent.granted, bedtime, kids, router]);
   const moods = kids ? KIDS_MOODS : MOODS;
   const durations = kids ? KIDS_DURATIONS : DURATIONS;
-  const [mood, setMood] = useState<string | null>(null);
+  const [mood, setMood] = useState<string | null>(moods.includes(moodParam ?? "") ? moodParam! : null);
   const [minutes, setMinutes] = useState(5);
   const [note, setNote] = useState("");
   const [text, setText] = useState("");
