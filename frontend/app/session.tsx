@@ -271,6 +271,7 @@ export default function Session() {
       });
       qc.invalidateQueries({ queryKey: ["stats"] });
       qc.invalidateQueries({ queryKey: ["sessions"] });
+      qc.invalidateQueries({ queryKey: ["reflection"] });
       setDone({ secs, ok: true });
     } catch {
       setDone({ secs, ok: false });

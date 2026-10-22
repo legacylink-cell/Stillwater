@@ -94,6 +94,7 @@ export default function CalmNow() {
         .then(() => {
           qc.invalidateQueries({ queryKey: ["stats"] });
           qc.invalidateQueries({ queryKey: ["sessions"] });
+          qc.invalidateQueries({ queryKey: ["reflection"] });
         })
         .catch(() => {});
     }

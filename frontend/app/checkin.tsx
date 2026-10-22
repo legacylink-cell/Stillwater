@@ -24,7 +24,7 @@ export default function Checkin() {
   const [mood, setMood] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: (m: string) => api("/checkins", { method: "POST", body: { mood: m } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["checkins"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["reflection"] }),
   });
 
   const choose = (m: string) => {

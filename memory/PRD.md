@@ -69,3 +69,6 @@
 - NEW: Calm Now (/calm-now, free, guests too): 90s co-regulation, ages little(2-5)/big(6-10), bundled narration assets/sounds/calm/*.mp3 (scripts/gen_calm_now.py), auto-advancing steps say→breathe→parent; buttons on Kids tab top + Today.
 - NEW: About me (/about-me, 6-step wizard, prompted once after sign-up; Profile → About me). GET/PUT /api/me/about. Check-ins (/checkin; POST/GET /api/checkins). personal_context() appends About me + last 5 check-in moods to adult meditation prompt.
 - NEW: On-device reminders (expo-notifications, src/reminders.ts): daily practice (choose time) + evening check-in (opens /checkin). 7-day rolling schedule with messages based on About me reasons. Profile → Reminders. Native build only.
+- NEW: Weekly reflection card on Journey (GET /api/reflection/week?tz_offset_min): 7-day minutes bars, moods (check-ins + meditation moods), deterministic gentle note (no AI cost).
+- NEW: iOS/Android home-icon quick actions (expo-quick-actions): "Calm now" → /calm-now, "Breathe" → /breathe; useQuickActionRouting in (tabs)/_layout. Native build only.
+- PENDING: switch in-app legal links to Netlify (famous-churros-221d34.netlify.app) once privacy/support/terms pages load (currently 404).

@@ -103,6 +103,7 @@ export default function Breathe() {
         await api("/sessions", { method: "POST", body: { kind: "breathing", title: `${pattern.name} breathing`, duration_sec: secs } });
         qc.invalidateQueries({ queryKey: ["stats"] });
         qc.invalidateQueries({ queryKey: ["sessions"] });
+        qc.invalidateQueries({ queryKey: ["reflection"] });
         setSaved(`Saved ${fmt(secs)} of ${pattern.name} breathing to your journey.`);
       } catch {
         setSaved("Couldn't save this session. Check your connection.");

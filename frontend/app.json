@@ -61,7 +61,8 @@
           "faceIDPermission": "Unlock Stillwater quickly and privately with Face ID"
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-quick-actions"
     ],
     "experiments": {
       "typedRoutes": true

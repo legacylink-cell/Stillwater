@@ -1,6 +1,9 @@
 import { Feather } from "@react-native-vector-icons/feather";
 import { Tabs } from "expo-router";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
+import * as QuickActions from "expo-quick-actions";
+import { useQuickActionRouting } from "expo-quick-actions/router";
+import { useEffect } from "react";
 import { Platform } from "react-native";
 
 import { usesNativeTabs } from "@/src/navigation";
@@ -8,6 +11,28 @@ import { useTheme } from "@/src/theme";
 
 export default function TabsLayout() {
   const { colors } = useTheme();
+
+  // Press and hold the app icon → "Calm now" opens the 90-second meltdown guide.
+  useQuickActionRouting();
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    QuickActions.setItems([
+      {
+        id: "calm-now",
+        title: "Calm now",
+        subtitle: "90-second meltdown guide",
+        icon: Platform.OS === "ios" ? "symbol:wind" : undefined,
+        params: { href: "/calm-now" },
+      },
+      {
+        id: "breathe",
+        title: "Breathe",
+        subtitle: "A minute of slow breathing",
+        icon: Platform.OS === "ios" ? "symbol:circle.dotted" : undefined,
+        params: { href: "/breathe" },
+      },
+    ]).catch(() => {});
+  }, []);
 
   if (usesNativeTabs) {
     return (

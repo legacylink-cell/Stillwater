@@ -391,6 +391,62 @@ async def stats(request: Request, tz_offset_min: int = 0):
                  total_sessions=len(docs), today_done=today in days)
 
 
+# ---------- Weekly reflection ----------
+MOOD_NOTES = {
+    "anxious": "Anxious showed up most this week. Notice it without judging it. Your breath is always there to come back to.",
+    "overwhelmed": "It's been a full week. Small pauses count more than long ones. Be gentle with yourself.",
+    "tired": "Tired came up often. Rest is not a reward to earn. It's part of being whole.",
+    "sad": "Sadness visited this week. Let it be here, and let yourself be cared for too.",
+    "restless": "Restless energy came up often. Slow, longer out-breaths can help it settle.",
+    "unfocused": "Your mind wandered a lot this week. That's normal. Each time you return is the practice.",
+    "calm": "Calm showed up most this week. Notice what helped, so you can find your way back to it.",
+    "grateful": "Gratitude came up often this week. Let it widen, and share it with someone today.",
+}
+
+
+@api_router.get("/reflection/week")
+async def weekly_reflection(request: Request, tz_offset_min: int = 0):
+    """Last 7 local days: minutes per day, moods (check-ins + meditation moods) and a gentle note. No AI cost."""
+    user = await get_current_user(request)
+    offset = timedelta(minutes=tz_offset_min)
+    today = (now_utc() + offset).date()
+    start = today - timedelta(days=6)
+    since = (datetime.combine(start, datetime.min.time(), tzinfo=timezone.utc) - offset - timedelta(days=1)).isoformat()
+    local = lambda iso: (datetime.fromisoformat(iso) + offset).date()  # noqa: E731
+    minutes = {start + timedelta(days=i): 0.0 for i in range(7)}
+    sessions = 0
+    for d in await db.med_sessions.find({"user_id": user.user_id, "completed_at": {"$gte": since}}, {"_id": 0, "duration_sec": 1, "completed_at": 1}).to_list(1000):
+        day = local(d["completed_at"])
+        if day in minutes:
+            minutes[day] += d["duration_sec"] / 60
+            sessions += 1
+    moods: dict = {}
+    for coll, field in ((db.checkins, "mood"), (db.scripts, "mood")):
+        q = {"user_id": user.user_id, "created_at": {"$gte": since}}
+        if coll is db.scripts:
+            q["audience"] = {"$ne": "kids"}
+        for d in await coll.find(q, {"_id": 0, field: 1, "created_at": 1}).to_list(1000):
+            if local(d["created_at"]) in minutes and d.get(field):
+                m = d[field].lower()
+                moods[m] = moods.get(m, 0) + 1
+    active = sum(1 for v in minutes.values() if v > 0)
+    total = round(sum(minutes.values()))
+    top = max(moods, key=moods.get) if moods else None
+    best = max(minutes, key=minutes.get) if active else None
+    if not active and not moods:
+        note = "A new week is a fresh start. Even one quiet minute counts."
+    elif top in MOOD_NOTES:
+        note = MOOD_NOTES[top]
+    else:
+        note = f"You showed up {active} {'day' if active == 1 else 'days'} this week. That's how calm becomes a habit."
+    return {
+        "days": [{"date": d.isoformat(), "minutes": round(v)} for d, v in minutes.items()],
+        "total_minutes": total, "sessions": sessions, "active_days": active,
+        "moods": sorted(({"mood": k, "count": v} for k, v in moods.items()), key=lambda x: -x["count"])[:5],
+        "top_mood": top, "best_day": best.isoformat() if best else None, "note": note,
+    }
+
+
 # ---------- AI meditation scripts ----------
 SYSTEM_PROMPT = (
     "You are a warm, grounded meditation guide. Write a guided meditation script the listener reads slowly "

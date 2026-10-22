@@ -1,5 +1,5 @@
 import { Feather } from "@react-native-vector-icons/feather";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -10,6 +10,7 @@ import { api, tzOffset, type MedSession, type Stats } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { GuestPrompt } from "@/src/components/guest-prompt";
 import { Press } from "@/src/components/press";
+import { WeeklyReflection } from "@/src/components/weekly-reflection";
 import { usesNativeTabs } from "@/src/navigation";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -26,9 +27,11 @@ export default function Journey() {
   const { user } = useAuth();
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`), enabled: !!user });
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api<MedSession[]>("/sessions"), enabled: !!user });
+  const qc = useQueryClient();
   const refresh = () => {
     stats.refetch();
     sessions.refetch();
+    qc.invalidateQueries({ queryKey: ["reflection"] });
   };
 
   const Header = (
@@ -50,6 +53,7 @@ export default function Journey() {
         </View>
       </View>
       <Text style={styles.best} testID="journey-longest-streak">Longest streak · {stats.data?.longest_streak ?? 0} {stats.data?.longest_streak === 1 ? "day" : "days"}</Text>
+      <WeeklyReflection />
       <Text style={styles.section}>Past sessions</Text>
     </View>
   );

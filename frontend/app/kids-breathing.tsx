@@ -66,6 +66,7 @@ export default function KidsBreathing() {
       await api("/sessions", { method: "POST", body: { kind: "breathing", title: g.name, duration_sec: secs, audience: "kids" } });
       qc.invalidateQueries({ queryKey: ["stats"] });
       qc.invalidateQueries({ queryKey: ["sessions"] });
+      qc.invalidateQueries({ queryKey: ["reflection"] });
     } catch {}
   };
 
