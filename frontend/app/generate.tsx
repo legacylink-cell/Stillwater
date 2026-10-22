@@ -1,4 +1,5 @@
 import { Feather } from "@react-native-vector-icons/feather";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
@@ -7,7 +8,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAiConsent } from "@/src/ai-consent";
-import { api, streamMeditation, type Script } from "@/src/api";
+import { api, LimitError, streamMeditation, type Script, type Usage } from "@/src/api";
 import { Press } from "@/src/components/press";
 import { VoiceChip } from "@/src/components/voice-picker";
 import { useSubscription } from "@/src/revenuecat";
@@ -25,12 +26,19 @@ export default function Generate() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { isSubscribed } = useSubscription();
+  const { isSubscribed, isLoading: subLoading } = useSubscription();
+  const qc = useQueryClient();
+  const usage = useQuery({ queryKey: ["usage"], queryFn: () => api<Usage>("/usage") });
+  const freeLeft = usage.data ? Math.max(0, usage.data.free_tries_limit - usage.data.free_tries_used) : null;
+  const [limit, setLimit] = useState<{ text: string; status: 402 | 429 } | null>(null);
   const prefs = usePrefs();
   const { audience, preset } = useLocalSearchParams<{ audience?: string; preset?: string }>();
   const consent = useAiConsent();
   const kids = audience === "kids";
   const bedtime = kids && preset === "bedtime";
+  const freeTry = !isSubscribed && !kids;
+  // Free users get a few AI meditations to try; kids stories are Premium.
+  const needsPremium = !subLoading && !isSubscribed && (kids || freeLeft === 0);
 
   // Nothing is sent to the AI services until the person has allowed it.
   useEffect(() => {
@@ -64,23 +72,27 @@ export default function Generate() {
     const m = over?.mood ?? mood;
     const mins = over?.minutes ?? minutes;
     const n = over?.note ?? note;
-    if (!m || !consent.granted) return;
+    if (!m || !consent.granted || needsPremium) return;
     setError(null);
+    setLimit(null);
     setText("");
     setScript(null);
     setBusy(true);
     try {
       const s = await streamMeditation(
-        { mood: m.toLowerCase(), duration_min: mins, note: n.trim() || undefined, audience: kids ? "kids" : "adult" },
+        { mood: m.toLowerCase(), duration_min: mins, note: n.trim() || undefined, audience: kids ? "kids" : "adult", free_try: freeTry },
         (d) => setText((t) => t + d),
       );
       setScript(s);
-      // Premium: start recording the narrator's voice right away so it's ready by the time the session opens.
-      if (isSubscribed) api(`/meditations/${s.id}/audio?voice=${prefs.voice}`, { method: "POST" }).catch(() => {});
+      qc.invalidateQueries({ queryKey: ["usage"] });
+      // Start recording the narrator's voice right away so it's ready by the time the session opens.
+      if (isSubscribed || s.free_try) api(`/meditations/${s.id}/audio?voice=${prefs.voice}`, { method: "POST" }).catch(() => {});
       if (kids && n.trim()) storage.setItem("kids_note", n.trim());
       if (bedtime) setTimeout(() => begin(s, m), 1200);
     } catch (e: any) {
-      setError(e?.message ?? "Something went wrong.");
+      if (e instanceof LimitError) setLimit({ text: e.message, status: e.status });
+      else setError(e?.message ?? "Something went wrong.");
+      qc.invalidateQueries({ queryKey: ["usage"] });
     } finally {
       setBusy(false);
     }
@@ -105,7 +117,7 @@ export default function Generate() {
   // Bedtime routine: write tonight's story straight away (uses the child's saved name).
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (!bedtime || autoStarted.current || !consent.granted) return;
+    if (!bedtime || autoStarted.current || !consent.granted || subLoading || needsPremium) return;
     autoStarted.current = true;
     (async () => {
       const saved = (await storage.getItem<string>("kids_note", "")) ?? "";
@@ -115,9 +127,10 @@ export default function Generate() {
       generate({ mood: "Bedtime", minutes: 5, note: saved });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bedtime, consent.granted]);
+  }, [bedtime, consent.granted, subLoading, needsPremium]);
 
   const showResult = busy || !!text;
+  const premiumGate = needsPremium || limit?.status === 402;
   if (!consent.granted) return <View style={styles.root} testID="generate-screen" />;
 
   return (
@@ -143,6 +156,28 @@ export default function Generate() {
         </ScrollView>
       ) : (
         <KeyboardAwareScrollView bottomOffset={96} contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
+          {premiumGate ? (
+            <View style={[styles.pad, styles.notice]} testID="generate-premium-gate">
+              <Feather name="feather" size={18} color={colors.brandPrimary} />
+              <Text style={styles.noticeText}>
+                {kids
+                  ? "Kids stories are part of Premium. Start a 7-day free trial to make one tonight."
+                  : "You've used your 3 free meditations. Start a 7-day free trial to keep creating, with every voice and the Kids corner."}
+              </Text>
+            </View>
+          ) : limit ? (
+            <View style={[styles.pad, styles.notice]} testID="generate-monthly-limit">
+              <Feather name="moon" size={18} color={colors.brandPrimary} />
+              <Text style={styles.noticeText}>{limit.text}</Text>
+            </View>
+          ) : freeTry && freeLeft !== null ? (
+            <View style={[styles.pad, styles.notice]} testID="generate-free-tries">
+              <Feather name="gift" size={18} color={colors.brandPrimary} />
+              <Text style={styles.noticeText}>
+                {`${freeLeft} of ${usage.data?.free_tries_limit ?? 3} free meditations left, with the calm voice included.`}
+              </Text>
+            </View>
+          ) : null}
           <Text style={[styles.label, styles.pad]}>{kids ? "How is your little one feeling?" : "How are you feeling?"}</Text>
           <View style={styles.moodGrid}>
             {moods.map((m) => {
@@ -209,12 +244,17 @@ export default function Generate() {
           <Press testID="generate-retry-button" style={styles.primary} onPress={() => generate()}>
             <Text style={styles.primaryText}>Try again</Text>
           </Press>
+        ) : premiumGate ? (
+          <Press testID="generate-start-trial-button" style={styles.primary} onPress={() => router.push("/paywall")}>
+            <Feather name="feather" size={18} color={colors.onBrandPrimary} />
+            <Text style={styles.primaryText}>Start free trial</Text>
+          </Press>
         ) : (
           <View style={{ gap: spacing.sm }}>
           <Press
             testID="generate-submit-button"
-            style={[styles.primary, (!mood || busy) && { opacity: 0.45 }]}
-            disabled={!mood || busy}
+            style={[styles.primary, (!mood || busy || !!limit) && { opacity: 0.45 }]}
+            disabled={!mood || busy || !!limit}
             onPress={() => generate()}
           >
             {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : (
@@ -237,6 +277,19 @@ export default function Generate() {
 }
 
 const useStyles = makeStyles((c) => ({
+  notice: {
+    flexDirection: "row",
+    gap: spacing.md,
+    alignItems: "flex-start",
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    backgroundColor: c.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  noticeText: { flex: 1, fontSize: 14, lineHeight: 20, color: c.onSurfaceSecondary },
   root: { flex: 1, backgroundColor: c.surface },
   pad: { paddingHorizontal: spacing.xl },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: spacing.xl, paddingRight: spacing.md, paddingBottom: spacing.md },

@@ -7,10 +7,11 @@ import { RefreshControl, ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api, tzOffset, type Stats } from "@/src/api";
+import { api, tzOffset, type Stats, type Usage } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
 import { usesNativeTabs } from "@/src/navigation";
+import { useSubscription } from "@/src/revenuecat";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const HERO =
@@ -28,6 +29,8 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, guest, exitGuest } = useAuth();
+  const { isSubscribed } = useSubscription();
+  const usage = useQuery({ queryKey: ["usage"], queryFn: () => api<Usage>("/usage"), enabled: !!user });
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`), enabled: !!user });
   const first = user?.name?.split(" ")[0] ?? "friend";
@@ -77,6 +80,13 @@ export default function Home() {
                 <Feather name="edit-3" size={16} color={colors.onSurface} />
                 <Text style={styles.heroCtaText}>{guest ? "Sign in to create" : "Create my meditation"}</Text>
               </View>
+              {!guest && !isSubscribed && usage.data ? (
+                <Text style={styles.heroFree} testID="home-free-tries">
+                  {usage.data.free_tries_used < usage.data.free_tries_limit
+                    ? `${usage.data.free_tries_limit - usage.data.free_tries_used} free meditations to try`
+                    : "Free tries used · Start your 7-day free trial"}
+                </Text>
+              ) : null}
             </View>
           </Press>
         </Animated.View>
@@ -188,6 +198,7 @@ const useStyles = makeStyles((c) => ({
     borderRadius: radius.pill,
   },
   heroCtaText: { color: c.onSurface, fontWeight: "600", fontSize: 15 },
+  heroFree: { color: c.onSurfaceInverse, fontSize: 13, fontWeight: "600", marginTop: spacing.sm, opacity: 0.9 },
   section: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface, marginTop: spacing["2xl"], marginBottom: spacing.md },
   quickRow: { paddingHorizontal: spacing.xl, gap: spacing.md },
   quick: {

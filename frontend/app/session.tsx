@@ -134,10 +134,11 @@ export default function Session() {
     }
   }, [params.scriptId, prefs.voice]);
 
-  // Voice narration is a Premium feature and sends the script to an AI voice service (needs consent).
+  const voiceAllowed = isSubscribed || !!script.data?.free_try;
+  // Voice narration is a Premium feature (free tries include it) and sends the script to an AI voice service (needs consent).
   useEffect(() => {
-    if (!params.scriptId || subLoading || !prefs.loaded || !consent.loaded) return;
-    if (!isSubscribed) {
+    if (!params.scriptId || subLoading || !prefs.loaded || !consent.loaded || script.isLoading) return;
+    if (!voiceAllowed) {
       setVoice((v) => (v === "off" ? v : "locked"));
       return;
     }
@@ -150,7 +151,7 @@ export default function Session() {
       voiceReq.current++;
       stopNarration();
     };
-  }, [loadVoice, isSubscribed, subLoading, params.scriptId, prefs.loaded, consent.loaded, consent.granted]);
+  }, [loadVoice, voiceAllowed, subLoading, params.scriptId, prefs.loaded, consent.loaded, consent.granted, script.isLoading]);
 
   // Stretch the session so the narrator always gets to finish.
   useEffect(() => {

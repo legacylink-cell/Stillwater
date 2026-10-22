@@ -10,7 +10,7 @@ import { storage } from "@/src/utils/storage";
 // so this can never unlock Premium for real users.
 export const previewUnlockAvailable = __DEV__;
 // Launch period: every feature is free for everyone. Set to false to turn Premium back on.
-export const FREE_FOR_ALL = true;
+export const FREE_FOR_ALL = false;
 const PREVIEW_UNLOCK_KEY = "preview_unlock_all";
 
 const REVENUECAT_TEST_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;

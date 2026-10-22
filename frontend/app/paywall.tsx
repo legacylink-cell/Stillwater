@@ -14,7 +14,7 @@ import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 const BENEFITS: [string, string, string][] = [
   ["mic", "A calm voice reads every meditation", "Close your eyes and simply listen"],
   ["star", "Kids corner", "Bedtime stories & playful breathing for ages 4–10"],
-  ["edit-3", "Unlimited AI meditations", "Written for your mood, every time"],
+  ["edit-3", "30 new AI meditations a month", "Written for your mood. Replay saved ones anytime"],
 ];
 
 function label(pkg: PurchasesPackage) {

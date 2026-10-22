@@ -132,6 +132,28 @@ class GenerateRequest(BaseModel):
     duration_min: int = Field(ge=1, le=60)
     note: Optional[str] = Field(default=None, max_length=300)
     audience: Audience = "adult"
+    free_try: bool = False  # client sets it for non-subscribers; server enforces FREE_TRIES
+
+
+FREE_TRIES = 3        # AI meditations a free user can try (lifetime)
+MONTHLY_CAP = 30      # fair use: new AI meditations/stories per calendar month (UTC)
+
+
+def month_start() -> datetime:
+    n = now_utc()
+    return n.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+async def usage_for(uid: str) -> dict:
+    start = month_start()
+    nxt = (start + timedelta(days=32)).replace(day=1)
+    return {
+        "free_tries_used": await db.scripts.count_documents({"user_id": uid, "free_try": True}),
+        "free_tries_limit": FREE_TRIES,
+        "month_used": await db.scripts.count_documents({"user_id": uid, "created_at": {"$gte": start.isoformat()}}),
+        "month_limit": MONTHLY_CAP,
+        "resets_on": nxt.date().isoformat(),
+    }
 
 
 class Script(BaseModel):
@@ -143,6 +165,7 @@ class Script(BaseModel):
     content: str
     audience: str = "adult"
     favorite: bool = False
+    free_try: bool = False
     created_at: str
 
 
@@ -386,9 +409,21 @@ KIDS_PROMPT = (
 )
 
 
+@api_router.get("/usage")
+async def get_usage(request: Request):
+    user = await get_current_user(request)
+    return await usage_for(user.user_id)
+
+
 @api_router.post("/meditations/generate")
 async def generate_script(body: GenerateRequest, request: Request):
     user = await get_current_user(request)
+    usage = await usage_for(user.user_id)
+    if usage["month_used"] >= MONTHLY_CAP:
+        raise HTTPException(status_code=429, detail=f"You've created {MONTHLY_CAP} new meditations this month. "
+                            f"Your saved ones are always here, and new ones refresh on {(month_start() + timedelta(days=32)).replace(day=1).strftime('%B %-d')}.")
+    if body.free_try and usage["free_tries_used"] >= FREE_TRIES:
+        raise HTTPException(status_code=402, detail="You've used your free meditations. Start Premium to keep creating.")
     script_id = uuid.uuid4().hex
     kids = body.audience == "kids"
     if kids:
@@ -418,7 +453,8 @@ async def generate_script(body: GenerateRequest, request: Request):
             title = lines[0].strip()[:80] or f"{body.mood.title()} meditation"
             content = lines[1].strip() if len(lines) > 1 else full
             doc = Script(id=script_id, user_id=user.user_id, mood=body.mood, duration_min=body.duration_min,
-                         title=title, content=content, audience=body.audience, created_at=now_utc().isoformat())
+                         title=title, content=content, audience=body.audience, free_try=body.free_try,
+                         created_at=now_utc().isoformat())
             await db.scripts.insert_one(doc.model_dump())
             yield f"data: {json.dumps({'type': 'done', 'script': doc.model_dump()})}\n\n"
         except Exception as e:  # noqa: BLE001
@@ -675,6 +711,7 @@ LEGAL_PAGES = {
 <p>Stillwater offers relaxation and mindfulness content. It is not medical or psychological treatment. If you are struggling, please contact a qualified professional.</p>
 <h2>Subscriptions</h2>
 <p>Stillwater Premium is an auto-renewing subscription billed through your Apple ID. A free trial, when offered, converts to a paid subscription unless you cancel at least 24 hours before it ends. Manage or cancel anytime in your App Store account settings.</p>
+<p>Fair use: Premium includes up to 30 new AI meditations or stories per calendar month. Saved meditations and favorites can be replayed without limit. Free accounts can try 3 AI meditations.</p>
 <h2>AI-generated content</h2>
 <p>Meditations and stories are written by AI for personal use. We aim to keep them calm and age-appropriate, but they may occasionally be imperfect. Parents should supervise children's use.</p>
 <h2>Your account</h2>

@@ -63,3 +63,4 @@
 - DONE: Voice chip on create + session screens; "Back to previous meditation" after Change mood; distinct ocean sound.
 - DONE: FREE_FOR_ALL=true in src/revenuecat.tsx (all features free, Premium UI hidden). Kids breathing cards equal height.
 - DONE: Store assets at /app/store_assets (6 screenshots 1320x2868, icon, listing copy) served via /api/store-assets/*; support page /api/legal/support. Listing copy in /app/memory/app_store_listing.md
+- DONE: Premium relaunched (FREE_FOR_ALL=false). RevenueCat $9.99/mo, $79.99/yr, 7-day trial. Free users: 3 lifetime AI meditations (free_try flag, voice included), kids = Premium. Fair use: 30 new AI meditations/stories per calendar month (server 429). GET /api/usage. Server 402 when free tries used.

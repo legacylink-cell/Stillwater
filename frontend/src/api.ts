@@ -65,13 +65,22 @@ export type Script = {
   content: string;
   audience?: "adult" | "kids";
   favorite?: boolean;
+  free_try?: boolean;
   created_at?: string;
 };
 
 export const tzOffset = () => -new Date().getTimezoneOffset();
 
+export type Usage = { free_tries_used: number; free_tries_limit: number; month_used: number; month_limit: number; resets_on: string };
+
+export class LimitError extends Error {
+  constructor(message: string, public status: 402 | 429) {
+    super(message);
+  }
+}
+
 export async function streamMeditation(
-  body: { mood: string; duration_min: number; note?: string; audience?: "adult" | "kids" },
+  body: { mood: string; duration_min: number; note?: string; audience?: "adult" | "kids"; free_try?: boolean },
   onDelta: (text: string) => void,
 ): Promise<Script> {
   const res = await expoFetch(`${API_URL}/meditations/generate`, {
@@ -82,6 +91,10 @@ export async function streamMeditation(
   if (res.status === 401) {
     onUnauthorized();
     throw new Error("Your session has ended. Please sign in again.");
+  }
+  if (res.status === 402 || res.status === 429) {
+    const j = await res.json().catch(() => ({}));
+    throw new LimitError(j?.detail ?? "You've reached your limit.", res.status);
   }
   if (!res.ok || !res.body) throw new Error(`Generation failed (${res.status})`);
   const reader = res.body.getReader();
