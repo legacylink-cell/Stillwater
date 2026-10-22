@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Modal, Platform, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, Modal, Platform, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -94,7 +94,7 @@ export default function Session() {
   const finished = useRef(false);
   const voiceReq = useRef(0);
   // Auto-scroll the script to follow the voice (or the timer when there's no voice).
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollBox = useRef({ view: 0, content: 0, userAt: 0 });
   const titleRef = useRef("Meditation");
   titleRef.current = script.data?.title ?? params.title ?? "Meditation";

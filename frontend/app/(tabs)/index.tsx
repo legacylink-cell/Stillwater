@@ -79,7 +79,7 @@ export default function Home() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: bottomChrome + spacing.xl }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={stats.isRefetching} onRefresh={stats.refetch} tintColor={colors.brandPrimary} />}
+        refreshControl={<RefreshControl refreshing={stats.isRefetching} onRefresh={() => { stats.refetch(); }} tintColor={colors.brandPrimary} />}
       >
         <Animated.View entering={FadeInDown.duration(500)} style={styles.pad}>
           <Press testID="ai-meditation-card" style={styles.hero} onPress={() => (guest ? exitGuest() : router.push("/generate"))}>

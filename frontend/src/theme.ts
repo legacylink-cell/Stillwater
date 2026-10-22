@@ -80,10 +80,10 @@ export function useTheme(): { scheme: ColorScheme; colors: ThemeColors } {
   return { scheme, colors: themes[scheme] ?? themes.light };
 }
 
-export function makeStyles<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedStyles<any>>(
-  factory: (colors: ThemeColors) => T & StyleSheet.NamedStyles<any>,
-): () => T {
-  return function useStyles(): T {
+type NamedStyles = Parameters<typeof StyleSheet.create>[0];
+
+export function makeStyles<T extends NamedStyles>(factory: (colors: ThemeColors) => T): () => Readonly<T> {
+  return function useStyles(): Readonly<T> {
     const { colors } = useTheme();
     return useMemo(() => StyleSheet.create(factory(colors)), [colors]);
   };

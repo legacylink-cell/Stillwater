@@ -4,7 +4,7 @@ import { NativeTabs } from "expo-router/unstable-native-tabs";
 import * as QuickActions from "expo-quick-actions";
 import { useQuickActionRouting } from "expo-quick-actions/router";
 import { useEffect } from "react";
-import { Platform } from "react-native";
+import { Platform, type ColorValue } from "react-native";
 
 import { usesNativeTabs } from "@/src/navigation";
 import { useTheme } from "@/src/theme";
@@ -58,7 +58,7 @@ export default function TabsLayout() {
   }
 
   const icon = (name: string) =>
-    function TabIcon({ color }: { color: string }) {
+    function TabIcon({ color }: { color: ColorValue }) {
       return <Feather name={name as any} size={22} color={color} />;
     };
 

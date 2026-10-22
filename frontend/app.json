@@ -63,7 +63,8 @@
         }
       ],
       "expo-apple-authentication",
-      "expo-quick-actions"
+      "expo-quick-actions",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true

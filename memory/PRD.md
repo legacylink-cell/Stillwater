@@ -86,3 +86,5 @@
 - Screenshots 7-10 (Calm Now, badges, check-in, voices) added: /api/store-assets/screenshots-6.3.zip (1206x2622)
 - App Preview videos (3, 886x1920 30fps with ambient audio): /api/store-assets/previews.zip (scripts/capture_store.py + build_previews.py)
 - Test user user_test0001 name set to Sarah for store captures
+
+- Upgraded Expo SDK 57 -> 58 (expo 58.0.17, RN 0.88, React 19.3, expo-router 58, gesture-handler 3.3). Added expo-asset. Type fixes for RN strict TS. expo-doctor 20/20, iteration_18 ALL PASS
