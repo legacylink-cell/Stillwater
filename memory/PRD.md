@@ -82,3 +82,7 @@
 - Legal links now Netlify (privacy/terms/support separate sites) in src/legal.ts
 - App Store header art 5244x2950 + 3840x1646: /api/store-assets/header.zip (scripts/header_art.py)
 - Listing updated for premium launch
+
+- Screenshots 7-10 (Calm Now, badges, check-in, voices) added: /api/store-assets/screenshots-6.3.zip (1206x2622)
+- App Preview videos (3, 886x1920 30fps with ambient audio): /api/store-assets/previews.zip (scripts/capture_store.py + build_previews.py)
+- Test user user_test0001 name set to Sarah for store captures

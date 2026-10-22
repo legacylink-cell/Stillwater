@@ -18,6 +18,10 @@ FRAMES = [
     ("4_breathe", "Breathe slower\nin a minute", "Box, 4-7-8 and calm breathing", SAGE, CREAM),
     ("5_kids", "Bedtime, made\ngentle", "Calm stories & playful breathing for ages 4–10", NIGHT, CREAM),
     ("6_journey", "Grow a quiet\ndaily habit", "Streaks, minutes and every session", CREAM, INK),
+    ("7_calm_now", "Meltdown?\nCalm now.", "90 seconds of what to say and how to breathe", NIGHT, CREAM),
+    ("8_badges", "Gentle milestones\nalong the way", "Celebrate 7 days of calm, and more", SAGE, CREAM),
+    ("9_checkin", "How are you,\nreally?", "An evening check-in that shapes your next meditation", CREAM, INK),
+    ("10_voices", "Choose the voice\nthat calms you", "Three women, two men, all soft and slow", SAGE, CREAM),
 ]
 
 
@@ -50,6 +54,8 @@ def build(raw_dir, name, title, sub, bg, fg):
     canvas.paste(shadow.filter(ImageFilter.GaussianBlur(40)), (0, 0), shadow.filter(ImageFilter.GaussianBlur(40)))
     canvas.paste(shot, ((W - sw) // 2, top), shot)
     canvas.save(os.path.join(OUT, f"{name}.png"), optimize=True)
+    os.makedirs(OUT + "-6.3", exist_ok=True)
+    canvas.resize((1206, 2622), Image.LANCZOS).save(os.path.join(OUT + "-6.3", f"{name}.png"), optimize=True)
     print(name, canvas.size)
 
 
