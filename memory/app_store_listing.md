@@ -1,4 +1,4 @@
-# Stillwater — App Store Product Page (free launch)
+# Stillwater — App Store Product Page (premium launch)
 
 ## App Information
 - Name: Stillwater (if Apple says the name is taken, use "Stillwater: Calm & Sleep")
@@ -8,15 +8,16 @@
 - Content rights: No third-party content
 - Age rating questionnaire: answer "None" to everything, except answer YES to AI-generated / unrestricted content if asked. Accept the rating Apple calculates.
 - Copyright: 2026 Mohamed Abouzeid
-- Price: Free (no in-app purchases during free launch)
+- Price: Free download with in-app subscription (Stillwater Premium: $9.99/month or $79.99/year, 7-day free trial)
 
 ## URLs (replace <deployed> with your deployed domain)
-- Privacy Policy URL: https://<deployed>/api/legal/privacy
-- Support URL: https://<deployed>/api/legal/support
+- Privacy Policy URL: https://venerable-starlight-b788fa.netlify.app
+- Support URL: https://hilarious-starburst-1f0104.netlify.app
+- Terms of Use (add to description + EULA field): https://superb-kashata-d4b6b1.netlify.app
 - Marketing URL: optional (leave blank)
 
 ## Promotional Text (≤170)
-Meditations written for how you feel right now — read aloud by a calm voice, with soft rain or ocean beneath. Plus gentle bedtime stories for kids. Free.
+Meditations written for how you feel right now — read aloud by a calm voice, with soft rain or ocean beneath. Plus gentle bedtime stories for kids. Try 7 days free.
 
 ## Description
 Stillwater is a quiet place to breathe, sit, and return to yourself.
@@ -55,6 +56,10 @@ PRIVATE BY DESIGN
 
 Try breathing and timers without an account. Stillwater is a wellness tool, not medical advice.
 
+Stillwater Premium is an auto-renewing subscription, billed to your Apple ID. Cancel anytime in Settings at least 24 hours before renewal.
+Terms: https://superb-kashata-d4b6b1.netlify.app
+Privacy: https://venerable-starlight-b788fa.netlify.app
+
 ## Keywords (≤100 chars)
 meditation,sleep,calm,breathing,anxiety,relax,mindfulness,bedtime,kids,stories,stress,focus,ocean
 
@@ -64,14 +69,15 @@ Welcome to Stillwater — personal meditations, calm guide voices, breathing exe
 ## App Review Information
 - Sign-in required: Yes (some features). Demo: demo@stillwater.app / Stillwater123
 - Notes:
-  Stillwater writes personal meditations and kids bedtime stories with AI (Anthropic Claude) and narrates them with an AI voice (OpenAI). Before any data is sent, the app shows a consent screen (Allow / Not now); consent can be withdrawn in Profile → Privacy. Breathing and timers work without an account ("Try without an account" on the sign-in screen). All features are currently free; there are no in-app purchases. Account deletion: Profile → Delete account. Kids corner is designed for a parent to use with their child; the app is not in the Kids category and children do not create accounts. Sign in with Apple and email sign-in are supported. Face ID is optional (Profile → Security).
+  Stillwater writes personal meditations and kids bedtime stories with AI (Anthropic Claude) and narrates them with an AI voice (OpenAI). Before any data is sent, the app shows a consent screen (Allow / Not now); consent can be withdrawn in Profile → Privacy. Breathing and timers work without an account ("Try without an account" on the sign-in screen). Free users get 3 AI meditations plus unlimited breathing and timers. Stillwater Premium ($9.99/month or $79.99/year, 7-day free trial) unlocks up to 30 new voiced meditations or stories per month. Account deletion: Profile → Delete account. Kids corner is designed for a parent to use with their child; the app is not in the Kids category and children do not create accounts. Sign in with Apple and email sign-in are supported. Face ID is optional (Profile → Security).
 
 ## App Privacy (Data collected — linked to user, NOT used for tracking)
 - Contact Info: Name, Email Address → App Functionality
 - User Content: Other User Content (moods, notes, generated meditations) → App Functionality
 - Identifiers: User ID → App Functionality
 - Usage Data: Product Interaction (session history) → App Functionality
-(No purchases collected while free.)
+- Purchases: Purchase History (subscription status via RevenueCat) → App Functionality
+Full answers: iphone_test_and_privacy.md
 
 ## Screenshots (iPhone 6.9", 1320×2868) — order
 1. Meditations written for how you feel (Today)

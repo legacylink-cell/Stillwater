@@ -77,3 +77,8 @@
 ## Jun 2026
 - Legal-site folder regenerated cleanly (index landing + privacy/terms/support .html, links fixed for static hosting), zipped at /api/store-assets/legal-site.zip
 - iPhone test checklist + App Store privacy answers: store_assets/iphone_test_and_privacy.md
+
+- Journey milestone badges (8, client-side from /stats) in src/components/journey-badges.tsx
+- Legal links now Netlify (privacy/terms/support separate sites) in src/legal.ts
+- App Store header art 5244x2950 + 3840x1646: /api/store-assets/header.zip (scripts/header_art.py)
+- Listing updated for premium launch

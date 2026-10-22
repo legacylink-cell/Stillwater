@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, tzOffset, type MedSession, type Stats } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { GuestPrompt } from "@/src/components/guest-prompt";
+import { JourneyBadges } from "@/src/components/journey-badges";
 import { Press } from "@/src/components/press";
 import { WeeklyReflection } from "@/src/components/weekly-reflection";
 import { usesNativeTabs } from "@/src/navigation";
@@ -53,6 +54,7 @@ export default function Journey() {
         </View>
       </View>
       <Text style={styles.best} testID="journey-longest-streak">Longest streak · {stats.data?.longest_streak ?? 0} {stats.data?.longest_streak === 1 ? "day" : "days"}</Text>
+      <JourneyBadges stats={stats.data} />
       <WeeklyReflection />
       <Text style={styles.section}>Past sessions</Text>
     </View>
