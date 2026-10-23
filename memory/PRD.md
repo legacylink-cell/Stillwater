@@ -88,3 +88,5 @@
 - Test user user_test0001 name set to Sarah for store captures
 
 - Upgraded Expo SDK 57 -> 58 (expo 58.0.17, RN 0.88, React 19.3, expo-router 58, gesture-handler 3.3). Added expo-asset. Type fixes for RN strict TS. expo-doctor 20/20, iteration_18 ALL PASS
+
+- Fix: tapping a check-in notification left the check-in screen frozen. Notification taps are now queued, de-duplicated by id, cleared, and opened only after signed in + unlocked (_layout.tsx)

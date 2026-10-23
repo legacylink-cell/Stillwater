@@ -3,7 +3,7 @@ import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
 import { Stack, useRouter, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, LogBox, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -32,23 +32,46 @@ function RootNav() {
   const { colors } = useTheme();
   const router = useRouter();
 
-  // Refresh the 7-day reminder window on open, and open the right screen when a reminder is tapped.
+  const userId = user?.user_id;
+  const [pendingUrl, setPendingUrl] = useState<string | null>(null);
+  const handled = useRef(new Set<string>());
+
+  // Refresh the 7-day reminder window on open.
   useEffect(() => {
-    if (!user || !remindersSupported) return;
+    if (!userId || !remindersSupported) return;
     loadReminders()
       .then(async (r) => {
         const about = await api<AboutMe>("/me/about").catch(() => null);
         await scheduleReminders(r, about?.reasons ?? []);
       })
       .catch(() => {});
-    const go = (resp: Notifications.NotificationResponse | null) => {
-      const url = resp?.notification.request.content.data?.url;
-      if (typeof url === "string" && url !== "/") router.push(url as Href);
+  }, [userId]);
+
+  // A tapped reminder is queued once (by id), then opened only when the app is signed in, unlocked and its screens are mounted.
+  useEffect(() => {
+    if (!remindersSupported) return;
+    const take = (resp: Notifications.NotificationResponse | null) => {
+      if (!resp) return;
+      const id = resp.notification.request.identifier;
+      const url = resp.notification.request.content.data?.url;
+      if (handled.current.has(id)) return;
+      handled.current.add(id);
+      Notifications.clearLastNotificationResponse();
+      if (typeof url === "string" && url !== "/") setPendingUrl(url);
     };
-    Notifications.getLastNotificationResponseAsync().then(go).catch(() => {});
-    const sub = Notifications.addNotificationResponseReceivedListener(go);
+    take(Notifications.getLastNotificationResponse());
+    const sub = Notifications.addNotificationResponseReceivedListener(take);
     return () => sub.remove();
-  }, [user, router]);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingUrl || !userId || loading || locked) return;
+    const t = setTimeout(() => {
+      setPendingUrl(null);
+      router.navigate(pendingUrl as Href);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [pendingUrl, userId, loading, locked, router]);
 
   if (loading) {
     return (
