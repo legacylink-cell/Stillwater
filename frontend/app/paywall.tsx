@@ -1,8 +1,8 @@
 import { Feather } from "@react-native-vector-icons/feather";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, ScrollView, Text, View } from "react-native";
-import type { PurchasesPackage } from "react-native-purchases";
+import { ActivityIndicator, Modal, Platform, ScrollView, Text, View } from "react-native";
+import Purchases, { type PurchasesPackage } from "react-native-purchases";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -26,9 +26,10 @@ function label(pkg: PurchasesPackage) {
 }
 
 // Reads the free-trial length straight from the store product (never hardcoded).
-function trialLabel(pkg: PurchasesPackage | null) {
+// `eligible` comes from RevenueCat's intro-eligibility check; a trial is only shown when eligible.
+function trialLabel(pkg: PurchasesPackage | null, eligible: Record<string, boolean>) {
   const ip = pkg?.product.introPrice;
-  if (!ip || ip.price !== 0) return null;
+  if (!pkg || !ip || ip.price !== 0 || !eligible[pkg.product.identifier]) return null;
   const n = ip.periodNumberOfUnits;
   if (ip.periodUnit === "WEEK") return `${n * 7}-day free trial`;
   if (ip.periodUnit === "DAY") return `${n}-day free trial`;
@@ -53,8 +54,26 @@ export default function Paywall() {
     }
   }, [pkgs, selectedId]);
 
+  // iOS: ask RevenueCat/StoreKit whether this user can still get the intro offer.
+  // Other platforms (Android / preview test store) only return an intro offer the user can use, so its presence is enough.
+  const [eligible, setEligible] = useState<Record<string, boolean>>({});
+  const productIds = pkgs.map((p) => p.product.identifier).join(",");
+  useEffect(() => {
+    if (!productIds) return;
+    const ids = productIds.split(",");
+    if (Platform.OS !== "ios" || isTestStore) {
+      setEligible(Object.fromEntries(ids.map((id) => [id, true])));
+      return;
+    }
+    Purchases.checkTrialOrIntroductoryPriceEligibility(ids)
+      .then((res) =>
+        setEligible(Object.fromEntries(ids.map((id) => [id, res[id]?.status === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE]))),
+      )
+      .catch(() => setEligible({}));
+  }, [productIds]);
+
   const selected = pkgs.find((p) => p.identifier === selectedId) ?? null;
-  const selectedTrial = trialLabel(selected);
+  const selectedTrial = trialLabel(selected, eligible);
 
   const doPurchase = async () => {
     if (!selected) return;
@@ -141,7 +160,7 @@ export default function Paywall() {
             {pkgs.map((p) => {
               const active = p.identifier === selectedId;
               const perMonth = p.packageType === "ANNUAL" ? p.product.pricePerMonthString : null;
-              const trial = trialLabel(p);
+              const trial = trialLabel(p, eligible);
               return (
                 <Press
                   key={p.identifier}
@@ -152,7 +171,11 @@ export default function Paywall() {
                   <Feather name={active ? "check-circle" : "circle"} size={20} color={active ? colors.brandPrimary : colors.muted} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.pkgTitle}>{label(p)}</Text>
-                    {trial ? <Text style={styles.trial} testID={`paywall-trial-${p.packageType.toLowerCase()}`}>{trial}</Text> : null}
+                    {trial ? (
+                      <Text style={styles.trial} testID={`paywall-trial-${p.packageType.toLowerCase()}`}>
+                        {trial}, then {p.product.priceString}/{period(p)}
+                      </Text>
+                    ) : null}
                     {perMonth ? <Text style={styles.pkgSub}>{perMonth} / month</Text> : null}
                   </View>
                   <Text style={styles.pkgPrice} testID={`paywall-price-${p.packageType.toLowerCase()}`}>{p.product.priceString} / {period(p)}</Text>
@@ -186,7 +209,9 @@ export default function Paywall() {
         <Text style={styles.legal}>
           {isTestStore ? "Test mode: purchases here are simulated and free. " : ""}
           {selected
-            ? `${selectedTrial ? `Free during your ${selectedTrial}, then ` : ""}${selected.product.priceString} / ${period(selected)}. `
+            ? selectedTrial
+              ? `${selectedTrial}, then ${selected.product.priceString}/${period(selected)}. `
+              : `${selected.product.priceString} / ${period(selected)}. `
             : ""}
           Subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your App Store settings.
         </Text>
