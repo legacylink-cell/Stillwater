@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Platform, ScrollView, Text, View } from "react-native";
 import Purchases, { type PurchasesPackage } from "react-native-purchases";
-import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Press } from "@/src/components/press";
@@ -76,7 +75,7 @@ export default function Paywall() {
   const selectedTrial = trialLabel(selected, eligible);
 
   const doPurchase = async () => {
-    if (!selected) return;
+    if (!selected || sub.isPurchasing) return;
     setConfirm(false);
     setMessage(null);
     try {
@@ -84,11 +83,22 @@ export default function Paywall() {
       if (info.entitlements.active?.pro) {
         setMessage({ text: "Welcome to Premium. Enjoy every voice and story." });
         setTimeout(() => router.back(), 900);
+      } else {
+        setMessage({
+          text: "Your purchase went through, but Premium isn't active yet. Tap Restore purchases in a moment, or contact support.",
+          error: true,
+        });
       }
     } catch (e: any) {
-      if (e?.userCancelled) return;
+      if (e?.userCancelled) {
+        setMessage({ text: "Purchase cancelled. You haven't been charged." });
+        return;
+      }
       setMessage({
-        text: e?.message === "identity_not_ready" ? "Your account isn't linked yet. Please wait a moment and try again." : e?.message || "Purchase failed. Please try again.",
+        text:
+          e?.message === "identity_not_ready"
+            ? "We're still connecting your account to the App Store. Please wait a few seconds and tap again."
+            : `Purchase didn't go through${e?.message ? `: ${e.message}` : ""}. Please try again.`,
         error: true,
       });
     }
@@ -110,7 +120,6 @@ export default function Paywall() {
     }
   };
 
-  const buyDisabled = !selected || !sub.identityReady || sub.isPurchasing;
 
   return (
     <View style={styles.root} testID="paywall-screen">
@@ -122,17 +131,17 @@ export default function Paywall() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}>
-        <Animated.View entering={FadeInDown.duration(500)}>
+        <View>
           <View style={styles.badge}>
             <Feather name="feather" size={14} color={colors.onBrandTertiary} />
             <Text style={styles.badgeText}>STILLWATER PREMIUM</Text>
           </View>
           <Text style={styles.title}>Let a gentle voice guide you, and your little ones.</Text>
-        </Animated.View>
+        </View>
 
         <View style={styles.benefits}>
-          {BENEFITS.map(([icon, t, s], i) => (
-            <Animated.View key={t} entering={FadeInDown.delay(100 + i * 80).duration(500)} style={styles.benefit}>
+          {BENEFITS.map(([icon, t, s]) => (
+            <View key={t} style={styles.benefit}>
               <View style={styles.benefitIcon}>
                 <Feather name={icon as any} size={18} color={colors.onBrandPrimary} />
               </View>
@@ -140,7 +149,7 @@ export default function Paywall() {
                 <Text style={styles.benefitTitle}>{t}</Text>
                 <Text style={styles.benefitSub}>{s}</Text>
               </View>
-            </Animated.View>
+            </View>
           ))}
         </View>
 
@@ -188,14 +197,14 @@ export default function Paywall() {
         {sub.identityError ? (
           <Text style={styles.err} testID="paywall-identity-error">Account link failed: {sub.identityError}</Text>
         ) : null}
-        {message ? (
-          <Text style={[styles.msg, message.error && { color: colors.error }]} testID="paywall-message">{message.text}</Text>
-        ) : null}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+        {message ? (
+          <Text style={[styles.msg, message.error && { color: colors.error }]} testID="paywall-message">{message.text}</Text>
+        ) : null}
         {!sub.isSubscribed && pkgs.length > 0 ? (
-          <Press testID="paywall-subscribe-button" style={[styles.primary, buyDisabled && { opacity: 0.45 }]} disabled={buyDisabled} onPress={onBuy}>
+          <Press testID="paywall-subscribe-button" style={styles.primary} disabled={!selected} onPress={onBuy}>
             {sub.isPurchasing ? <ActivityIndicator color={colors.onBrandPrimary} /> : (
               <Text style={styles.primaryText}>
                 {selectedTrial ? `Start ${selectedTrial}` : `Continue${selected ? ` · ${selected.product.priceString}` : ""}`}
@@ -292,7 +301,7 @@ const useStyles = makeStyles((c) => ({
   activeText: { flex: 1, fontSize: 15, color: c.onSurface },
   unavailable: { marginTop: spacing["2xl"], color: c.onSurfaceSecondary, textAlign: "center", lineHeight: 22 },
   err: { color: c.error, marginTop: spacing.lg, fontSize: 13 },
-  msg: { color: c.brandPrimary, marginTop: spacing.lg, fontSize: 14, textAlign: "center" },
+  msg: { color: c.brandPrimary, marginBottom: spacing.sm, fontSize: 14, textAlign: "center" },
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, gap: spacing.xs, borderTopWidth: 1, borderTopColor: c.divider },
   primary: { height: 56, borderRadius: radius.pill, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
   primaryText: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "600" },
