@@ -829,7 +829,7 @@ LEGAL_PAGES = {
 <p><b>How do I change the guide voice?</b> Tap the "Voice" chip on the create or session screen, or go to Profile → Guide voice.</p>
 <p><b>How do I turn off AI features?</b> Profile → Privacy → turn off "AI meditations &amp; voice".</p>
 <p><b>How do I delete my account?</b> Profile → Delete account. This permanently erases your data.</p>
-<p>Read our <a href="privacy">Privacy Policy</a> and <a href="terms">Terms of Use</a>.</p>
+<p>Read our <a href="https://venerable-starlight-b788fa.netlify.app/">Privacy Policy</a> and <a href="https://superb-kashata-d4b6b1.netlify.app/">Terms of Use</a>.</p>
 """),
     "privacy": ("Privacy Policy", f"""
 <p>Stillwater ("we") helps you meditate, breathe and wind down. This policy explains what we collect and why.</p>
@@ -839,13 +839,15 @@ LEGAL_PAGES = {
 <li><b>Practice data</b>: the moods you choose, meditations and stories you create, your sessions, streaks, favorites, check-ins and settings such as voice and sound volume.</li>
 <li><b>About me (optional)</b>: answers you choose to give, such as what brings you here, your role, what weighs on you, your preferred style and your children's first names and ages. You can edit or clear them anytime in Profile → About me.</li>
 <li><b>Purchases</b>: if you subscribe, Apple handles payment. We only receive your subscription status, through our subscription provider RevenueCat.</li>
+<li><b>Content reports</b>: if you tap the flag icon to report a meditation or story, we store the report together with the title and text of the reported item and the time it was reported, so we can review it.</li>
+<li><b>Server logs</b>: like most online services, our servers automatically record technical information when the app connects, such as your IP address, the time of the request and the page or feature requested. We use these logs only to keep the service running, secure and free of abuse, and keep them for a limited time.</li>
 </ul>
 <h2>How we use it</h2>
 <p>We use your data only to run the app: to sign you in, create personalized meditations and bedtime stories, play narration, and show your history. Only after you tap Allow on the in-app AI permission screen, your chosen mood, length and optional note, together with your About me answers and recent check-in moods, are sent to Anthropic (Claude) to write the script, and the script text is sent to OpenAI to create the narration audio. Your name, email and account details are not sent. You can withdraw this permission anytime in Profile → Privacy. We do not sell your data and we do not use it for advertising or tracking.</p>
 <h2>Using Stillwater without an account</h2>
 <p>You can try breathing exercises and timers without an account. In that case nothing is stored on our servers.</p>
 <h2>Children</h2>
-<p>The Kids area is meant to be used by a parent or guardian with their child. Children do not create accounts and we do not knowingly collect personal information from children.</p>
+<p>The Kids area is meant to be used by a parent or guardian with their child. Children do not create accounts. A parent may optionally enter a child's first name and age (in About me, or in the note when creating a story). Only after the parent taps Allow on the in-app AI permission screen, this may be included in the text sent to Anthropic (Claude) to write meditations and stories, and in the script text sent to OpenAI to voice them. Parents can edit or clear this anytime in Profile → About me, withdraw AI permission in Profile → Privacy, or delete everything with Profile → Delete account.</p>
 <h2>Face ID</h2>
 <p>Face ID is handled entirely by your device. We never receive or store biometric data.</p>
 <h2>Keeping and deleting your data</h2>

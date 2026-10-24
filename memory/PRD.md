@@ -90,3 +90,5 @@
 - Upgraded Expo SDK 57 -> 58 (expo 58.0.17, RN 0.88, React 19.3, expo-router 58, gesture-handler 3.3). Added expo-asset. Type fixes for RN strict TS. expo-doctor 20/20, iteration_18 ALL PASS
 
 - Fix: tapping a check-in notification left the check-in screen frozen. Notification taps are now queued, de-duplicated by id, cleared, and opened only after signed in + unlocked (_layout.tsx)
+
+- Submission fixes: support page links -> Netlify privacy/terms; paywall always shows price / period + auto-renew line; reviewer notes use applereview@stillwater.app; privacy adds content reports + server logs, Children section rewritten

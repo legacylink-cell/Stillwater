@@ -17,6 +17,8 @@ const BENEFITS: [string, string, string][] = [
   ["edit-3", "30 new AI meditations a month", "Written for your mood. Replay saved ones anytime"],
 ];
 
+const period = (pkg: PurchasesPackage) => (pkg.packageType === "ANNUAL" ? "year" : "month");
+
 function label(pkg: PurchasesPackage) {
   if (pkg.packageType === "ANNUAL") return "Yearly";
   if (pkg.packageType === "MONTHLY") return "Monthly";
@@ -153,7 +155,7 @@ export default function Paywall() {
                     {trial ? <Text style={styles.trial} testID={`paywall-trial-${p.packageType.toLowerCase()}`}>{trial}</Text> : null}
                     {perMonth ? <Text style={styles.pkgSub}>{perMonth} / month</Text> : null}
                   </View>
-                  <Text style={styles.pkgPrice} testID={`paywall-price-${p.packageType.toLowerCase()}`}>{p.product.priceString}</Text>
+                  <Text style={styles.pkgPrice} testID={`paywall-price-${p.packageType.toLowerCase()}`}>{p.product.priceString} / {period(p)}</Text>
                 </Press>
               );
             })}
@@ -183,9 +185,10 @@ export default function Paywall() {
         </Press>
         <Text style={styles.legal}>
           {isTestStore ? "Test mode: purchases here are simulated and free. " : ""}
-          {selectedTrial && selected
-            ? `Free during your ${selectedTrial}, then ${selected.product.priceString} per ${selected.packageType === "ANNUAL" ? "year" : "month"}. Cancel anytime before it ends in your App Store settings.`
-            : "Renews automatically. Cancel anytime in your App Store settings."}
+          {selected
+            ? `${selectedTrial ? `Free during your ${selectedTrial}, then ` : ""}${selected.product.priceString} / ${period(selected)}. `
+            : ""}
+          Subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your App Store settings.
         </Text>
         <View style={styles.links}>
           <Press testID="paywall-eula-link" style={styles.link} onPress={() => openLink(APPLE_EULA_URL)}>

@@ -67,7 +67,7 @@ meditation,sleep,calm,breathing,anxiety,relax,mindfulness,bedtime,kids,stories,s
 Welcome to Stillwater — personal meditations, calm guide voices, breathing exercises and gentle bedtime stories for kids.
 
 ## App Review Information
-- Sign-in required: Yes (some features). Demo: demo@stillwater.app / Stillwater123
+- Sign-in required: Yes (some features). Demo account: applereview@stillwater.app / <password you set when registering it in the live app>
 - Notes:
   Stillwater writes personal meditations and kids bedtime stories with AI (Anthropic Claude) and narrates them with an AI voice (OpenAI). Before any data is sent, the app shows a consent screen (Allow / Not now); consent can be withdrawn in Profile → Privacy. Breathing and timers work without an account ("Try without an account" on the sign-in screen). Free users get 3 AI meditations plus unlimited breathing and timers. Stillwater Premium ($9.99/month or $79.99/year, 7-day free trial) unlocks up to 30 new voiced meditations or stories per month. Account deletion: Profile → Delete account. Kids corner is designed for a parent to use with their child; the app is not in the Kids category and children do not create accounts. Sign in with Apple and email sign-in are supported. Face ID is optional (Profile → Security).
 
