@@ -21,33 +21,40 @@ export const REVENUECAT_ENTITLEMENT_IDENTIFIER = "pro";
 export const rcEnabled = Platform.OS !== "web" || __DEV__; // web preview uses the Test Store
 export const isTestStore = Platform.OS === "web" || __DEV__;
 
+// Only the key for the running platform is required.
 function getRevenueCatApiKey() {
-  if (!REVENUECAT_TEST_API_KEY || !REVENUECAT_IOS_API_KEY || !REVENUECAT_ANDROID_API_KEY) {
-    throw new Error("RevenueCat public API keys not found");
-  }
-  if (isTestStore) return REVENUECAT_TEST_API_KEY;
-  if (Platform.OS === "ios") return REVENUECAT_IOS_API_KEY;
-  if (Platform.OS === "android") return REVENUECAT_ANDROID_API_KEY;
-  return REVENUECAT_TEST_API_KEY;
+  const key = isTestStore ? REVENUECAT_TEST_API_KEY : Platform.OS === "ios" ? REVENUECAT_IOS_API_KEY : REVENUECAT_ANDROID_API_KEY;
+  if (!key) throw new Error(`RevenueCat public API key missing for ${isTestStore ? "test store" : Platform.OS}`);
+  return key;
 }
 
 export function initializeRevenueCat() {
   if (!rcEnabled) return;
-  Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.WARN);
-  Purchases.configure({ apiKey: getRevenueCatApiKey() });
+  try {
+    Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.WARN);
+    Purchases.configure({ apiKey: getRevenueCatApiKey() });
+  } catch (e) {
+    console.warn("[RevenueCat] configure failed:", e);
+  }
 }
+
+const LOGIN_TIMEOUT_MS = 5000;
+const withTimeout = <T,>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`timed out after ${ms}ms`)), ms))]);
 
 function useSubscriptionContext(userId: string | null) {
   const queryClient = useQueryClient();
   const [boundUser, setBoundUser] = useState<string | null>(null);
   const [identityError, setIdentityError] = useState<string | null>(null);
+  const [relink, setRelink] = useState(0); // bump to force another logIn attempt
   const infoKey = ["revenuecat", "customer-info", boundUser];
 
-  // Bind RevenueCat identity to our backend user id on every auth path.
+  // Bind RevenueCat identity to our backend user id on every auth path; retries with backoff on failure.
   useEffect(() => {
     if (!rcEnabled) return;
     let cancelled = false;
-    (async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const link = async (attempt: number) => {
       try {
         if (userId && boundUser !== userId) {
           const { customerInfo } = await Purchases.logIn(userId);
@@ -55,30 +62,47 @@ function useSubscriptionContext(userId: string | null) {
           queryClient.setQueryData(["revenuecat", "customer-info", userId], customerInfo);
           setBoundUser(userId);
           setIdentityError(null);
-          console.log("[RevenueCat] identity bound:", customerInfo.originalAppUserId);
+          console.log("[RevenueCat] identity bound:", await Purchases.getAppUserID());
         } else if (!userId && boundUser) {
           await Purchases.logOut();
           if (!cancelled) setBoundUser(null);
         }
       } catch (e) {
-        if (!cancelled) setIdentityError(e instanceof Error ? e.message : String(e));
+        console.warn(`[RevenueCat] ${userId ? "logIn" : "logOut"} failed (attempt ${attempt + 1}):`, e);
+        if (cancelled) return;
+        if (!userId) {
+          setBoundUser(null);
+          return;
+        }
+        setIdentityError(e instanceof Error ? e.message : String(e));
+        if (attempt < 6) timer = setTimeout(() => link(attempt + 1), Math.min(30000, 2000 * 2 ** attempt));
       }
-    })();
+    };
+    link(0);
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
-  }, [userId, boundUser, queryClient]);
+  }, [userId, boundUser, queryClient, relink]);
 
   const customerInfoQuery = useQuery({
     queryKey: infoKey,
-    queryFn: () => Purchases.getCustomerInfo(),
+    queryFn: () =>
+      Purchases.getCustomerInfo().catch((e) => {
+        console.warn("[RevenueCat] getCustomerInfo failed:", e);
+        throw e;
+      }),
     enabled: rcEnabled && !!boundUser,
     staleTime: 60 * 1000,
   });
 
   const offeringsQuery = useQuery({
     queryKey: ["revenuecat", "offerings"],
-    queryFn: () => Purchases.getOfferings(),
+    queryFn: () =>
+      Purchases.getOfferings().catch((e) => {
+        console.warn("[RevenueCat] getOfferings failed:", e);
+        throw e;
+      }),
     enabled: rcEnabled,
     staleTime: 300 * 1000,
   });
@@ -93,15 +117,42 @@ function useSubscriptionContext(userId: string | null) {
   }, [queryClient, boundUser]);
 
   const purchaseMutation = useMutation({
+    // Try to link the signed-in user first (max LOGIN_TIMEOUT_MS). If that fails, still buy under the current
+    // RevenueCat user; the next successful logIn transfers the purchase to the account.
     mutationFn: async (pkg: PurchasesPackage) => {
-      const id = (await Purchases.getCustomerInfo()).originalAppUserId;
-      if (id.startsWith("$RCAnonymousID:")) throw new Error("identity_not_ready");
-      const { customerInfo } = await Purchases.purchasePackage(pkg);
-      return customerInfo;
+      let linked = false;
+      if (userId) {
+        try {
+          linked = (await Purchases.getAppUserID()) === userId;
+          if (!linked) {
+            const { customerInfo } = await withTimeout(Purchases.logIn(userId), LOGIN_TIMEOUT_MS);
+            queryClient.setQueryData(["revenuecat", "customer-info", userId], customerInfo);
+            setBoundUser(userId);
+            setIdentityError(null);
+            linked = true;
+          }
+        } catch (e) {
+          console.warn("[RevenueCat] logIn before purchase failed; purchasing under current RevenueCat user:", e);
+        }
+      }
+      try {
+        const { customerInfo } = await Purchases.purchasePackage(pkg);
+        if (userId && !linked) setRelink((n) => n + 1);
+        return customerInfo;
+      } catch (e: any) {
+        if (!e?.userCancelled) console.warn("[RevenueCat] purchasePackage failed:", e);
+        throw e;
+      }
     },
   });
 
-  const restoreMutation = useMutation({ mutationFn: () => Purchases.restorePurchases() });
+  const restoreMutation = useMutation({
+    mutationFn: () =>
+      Purchases.restorePurchases().catch((e) => {
+        console.warn("[RevenueCat] restorePurchases failed:", e);
+        throw e;
+      }),
+  });
 
   const [previewUnlock, setPreviewUnlockState] = useState(false);
   useEffect(() => {
@@ -118,7 +169,8 @@ function useSubscriptionContext(userId: string | null) {
   const hasEntitlement = info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER] !== undefined;
   const previewUnlocked = previewUnlockAvailable && previewUnlock;
   const isSubscribed = FREE_FOR_ALL || hasEntitlement || previewUnlocked;
-  const identityReady = !!info?.originalAppUserId && !info.originalAppUserId.startsWith("$RCAnonymousID:");
+  // True once Purchases.logIn(userId) has succeeded. (originalAppUserId stays the first anonymous id forever, so it can't be used.)
+  const identityReady = !!userId && boundUser === userId;
 
   return {
     customerInfo: info,

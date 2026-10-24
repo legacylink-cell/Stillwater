@@ -95,10 +95,7 @@ export default function Paywall() {
         return;
       }
       setMessage({
-        text:
-          e?.message === "identity_not_ready"
-            ? "We're still connecting your account to the App Store. Please wait a few seconds and tap again."
-            : `Purchase didn't go through${e?.message ? `: ${e.message}` : ""}. Please try again.`,
+        text: `Purchase didn't go through${e?.message ? `: ${e.message}` : ""}. Please try again.`,
         error: true,
       });
     }
@@ -116,6 +113,7 @@ export default function Paywall() {
           : { text: "No previous purchases found for this account.", error: true },
       );
     } catch (e: any) {
+      console.warn("[Paywall] restore failed:", e);
       setMessage({ text: e?.message || "Restore failed.", error: true });
     }
   };
@@ -123,22 +121,28 @@ export default function Paywall() {
 
   return (
     <View style={styles.root} testID="paywall-screen">
-      <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
+      {/* iOS "modal" is a page sheet that already sits below the status bar, so no top safe-area padding there. */}
+      <View style={[styles.top, { paddingTop: (Platform.OS === "ios" ? 0 : insets.top) + spacing.sm }]}>
         <View style={{ width: 44 }} />
         <Press testID="paywall-close-button" style={styles.iconBtn} onPress={() => router.back()} accessibilityLabel="Close">
           <Feather name="x" size={22} color={colors.onSurface} />
         </Press>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}>
-        <View>
-          <View style={styles.badge}>
-            <Feather name="feather" size={14} color={colors.onBrandTertiary} />
-            <Text style={styles.badgeText}>STILLWATER PREMIUM</Text>
-          </View>
-          <Text style={styles.title}>Let a gentle voice guide you, and your little ones.</Text>
+      {/* Header sits outside the ScrollView so iOS sheet inset/scroll offset can never push it out of view. */}
+      <View style={styles.header} testID="paywall-header">
+        <View style={styles.badge}>
+          <Feather name="feather" size={14} color={colors.onBrandTertiary} />
+          <Text style={styles.badgeText}>STILLWATER PREMIUM</Text>
         </View>
+        <Text style={styles.title}>Let a gentle voice guide you, and your little ones.</Text>
+      </View>
 
+      <ScrollView
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }}
+      >
         <View style={styles.benefits}>
           {BENEFITS.map(([icon, t, s]) => (
             <View key={t} style={styles.benefit}>
@@ -275,7 +279,8 @@ const useStyles = makeStyles((c) => ({
   },
   badgeText: { fontSize: 11, letterSpacing: 1.4, fontWeight: "700", color: c.onBrandTertiary },
   title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 38, color: c.onSurface, marginTop: spacing.lg },
-  benefits: { gap: spacing.lg, marginTop: spacing["2xl"] },
+  header: { paddingHorizontal: spacing.xl, paddingBottom: spacing.sm },
+  benefits: { gap: spacing.lg, marginTop: spacing.lg },
   benefit: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
   benefitIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
   benefitTitle: { fontSize: 15, fontWeight: "600", color: c.onSurface },

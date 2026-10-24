@@ -92,3 +92,5 @@
 - Fix: tapping a check-in notification left the check-in screen frozen. Notification taps are now queued, de-duplicated by id, cleared, and opened only after signed in + unlocked (_layout.tsx)
 
 - Submission fixes: support page links -> Netlify privacy/terms; paywall always shows price / period + auto-renew line; reviewer notes use applereview@stillwater.app; privacy adds content reports + server logs, Children section rewritten
+
+- RevenueCat identity root-cause fix: identityReady used originalAppUserId (stays $RCAnonymousID after logIn forever). Now boundUser===userId; logIn retries w/ backoff; purchase tries logIn (5s timeout) then buys anyway and relinks; all failures console.warn. Paywall header moved outside ScrollView, iOS sheet no top inset.
