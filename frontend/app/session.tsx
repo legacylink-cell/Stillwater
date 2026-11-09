@@ -2,6 +2,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Modal, Platform, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
@@ -13,6 +14,7 @@ import { api, tzOffset, type Script, type Stats } from "@/src/api";
 import { BadgeCelebration } from "@/src/components/badge-celebration";
 import { newlyEarned, type Badge } from "@/src/components/journey-badges";
 import { maybeAskForReview } from "@/src/review";
+import { ambientScene, kidsScene } from "@/src/scenes";
 import {
   ambientLevelFor,
   AMBIENTS,
@@ -412,7 +414,19 @@ export default function Session() {
 
   return (
     <View style={styles.root} testID="session-screen">
-      <LinearGradient colors={[colors.surface, colors.surfaceTertiary]} style={styles.fill} />
+      <Image
+        source={kids ? kidsScene(params.mood) : ambientScene(ambient)}
+        style={styles.fill}
+        contentFit="cover"
+        transition={600}
+        testID="session-scene"
+      />
+      {/* Photo shows strongly at the top, then melts into the page so the script stays easy to read. */}
+      <LinearGradient
+        colors={[`${colors.surface}33`, `${colors.surface}D9`, colors.surface]}
+        locations={[0, 0.38, 0.62]}
+        style={styles.fill}
+      />
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
         <Press
           testID="session-close-button"

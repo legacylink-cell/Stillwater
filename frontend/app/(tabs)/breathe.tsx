@@ -1,8 +1,10 @@
 import { Feather } from "@react-native-vector-icons/feather";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
-import { Platform, ScrollView, Text, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,6 +12,7 @@ import { api } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
 import { usesNativeTabs } from "@/src/navigation";
+import { breatheScene } from "@/src/scenes";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type Phase = { label: string; sec: number; scale: number };
@@ -115,6 +118,12 @@ export default function Breathe() {
 
   return (
     <View style={styles.root} testID="breathe-screen">
+      <Image source={breatheScene(patternId)} style={StyleSheet.absoluteFill} contentFit="cover" transition={500} testID="breathe-scene" />
+      <LinearGradient
+        colors={[`${colors.surface}E6`, `${colors.surface}40`, `${colors.surface}40`, `${colors.surface}F2`]}
+        locations={[0, 0.3, 0.7, 1]}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <Text style={styles.title}>Breathe</Text>
         <Text style={styles.timer} testID="breathe-elapsed">{fmt(elapsed)}</Text>

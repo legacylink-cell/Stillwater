@@ -13,11 +13,10 @@ import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";
+import { todayScene } from "@/src/scenes";
 import { storage } from "@/src/utils/storage";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
-const HERO =
-  "https://images.unsplash.com/photo-1483794344563-d27a8d18014e?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=1200";
 const QUICK = [3, 5, 10, 15, 20];
 
 function greeting() {
@@ -88,7 +87,7 @@ export default function Home() {
       >
         <Animated.View entering={FadeInDown.duration(500)} style={styles.pad}>
           <Press testID="ai-meditation-card" style={styles.hero} onPress={() => (guest ? exitGuest() : router.push("/generate"))}>
-            <Image source={{ uri: HERO }} style={styles.fill} contentFit="cover" transition={300} />
+            <Image source={todayScene()} style={styles.fill} contentFit="cover" transition={300} />
             <LinearGradient colors={["transparent", "rgba(20,20,18,0.78)"]} locations={[0.3, 1]} style={styles.fill} />
             <View style={styles.heroBody}>
               <Text style={styles.heroEyebrow}>WRITTEN FOR YOU</Text>

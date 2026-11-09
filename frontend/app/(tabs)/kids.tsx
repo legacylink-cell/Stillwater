@@ -1,8 +1,9 @@
 import { Feather } from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter, type Href } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,6 +14,7 @@ import { Press } from "@/src/components/press";
 import { KIDS_FAVORITES_PATH, storySessionHref } from "@/src/kids";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";
+import { kidsScene } from "@/src/scenes";
 import { fonts, makeStyles, radius, spacing, useTheme, type ThemeColors } from "@/src/theme";
 
 const GAMES: { id: string; name: string; sub: string; icon: string; bg: keyof ThemeColors; fg: keyof ThemeColors }[] = [
@@ -105,9 +107,12 @@ export default function Kids() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.xl }} contentContainerStyle={styles.favRow}>
                 {favs.data.map((s) => (
                   <Press key={s.id} testID={`kids-favorite-${s.id}`} style={styles.fav} onPress={() => router.push(storySessionHref(s))}>
+                    <Image source={kidsScene(s.mood)} style={StyleSheet.absoluteFill} contentFit="cover" />
+                    <LinearGradient colors={["transparent", "rgba(20,24,60,0.78)"]} locations={[0.25, 1]} style={StyleSheet.absoluteFill} />
                     <View style={styles.favHeart}>
                       <Feather name="heart" size={16} color={colors.error} />
                     </View>
+                    <View style={{ flex: 1 }} />
                     <Text style={styles.favTitle} numberOfLines={2}>{s.title}</Text>
                     <Text style={styles.favSub}>{s.duration_min} min · {s.mood}</Text>
                   </Press>
@@ -193,10 +198,10 @@ const useStyles = makeStyles((c) => ({
   storySub: { fontFamily: fonts.kids, fontSize: 14, color: c.onKidsSun, opacity: 0.8, marginTop: 2 },
   section: { fontFamily: fonts.kids, fontSize: 24, color: c.onSurface, marginTop: spacing["2xl"], marginBottom: spacing.md },
   favRow: { paddingHorizontal: spacing.xl, gap: spacing.md },
-  fav: { flexShrink: 0, width: 168, minHeight: 140, padding: spacing.lg, borderRadius: 24, backgroundColor: c.kidsLilac, gap: spacing.sm },
-  favHeart: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.7)", alignItems: "center", justifyContent: "center" },
-  favTitle: { fontFamily: fonts.kids, fontSize: 17, color: c.onKidsLilac },
-  favSub: { fontSize: 12, color: c.onKidsLilac, opacity: 0.75, textTransform: "capitalize" },
+  fav: { flexShrink: 0, width: 168, minHeight: 168, padding: spacing.lg, borderRadius: 24, backgroundColor: c.kidsLilac, gap: spacing.xs, overflow: "hidden" },
+  favHeart: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.85)", alignItems: "center", justifyContent: "center" },
+  favTitle: { fontFamily: fonts.kids, fontSize: 17, color: "#FFFFFF" },
+  favSub: { fontSize: 12, color: "#FFFFFF", opacity: 0.85, textTransform: "capitalize" },
   favEmpty: { fontFamily: fonts.kids, fontSize: 15, color: c.muted, lineHeight: 21 },
   gameGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   gameWide: { width: "100%" },
