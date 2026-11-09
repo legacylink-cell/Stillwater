@@ -47,7 +47,14 @@ function useSubscriptionContext(userId: string | null) {
   const [boundUser, setBoundUser] = useState<string | null>(null);
   const [identityError, setIdentityError] = useState<string | null>(null);
   const [relink, setRelink] = useState(0); // bump to force another logIn attempt
-  const infoKey = ["revenuecat", "customer-info", boundUser];
+  // Newest CustomerInfo from purchase / restore / RevenueCat's update listener, whoever the RC user is.
+  const [latest, setLatest] = useState<CustomerInfo | null>(null);
+  const infoKey = ["revenuecat", "customer-info", boundUser ?? "anonymous"];
+  useEffect(() => {
+    setLatest(null);
+    // Never show the previous person's subscription to the next one on this device.
+    queryClient.removeQueries({ queryKey: ["revenuecat", "customer-info"] });
+  }, [userId, queryClient]);
 
   // Bind RevenueCat identity to our backend user id on every auth path; retries with backoff on failure.
   useEffect(() => {
@@ -92,7 +99,7 @@ function useSubscriptionContext(userId: string | null) {
         console.warn("[RevenueCat] getCustomerInfo failed:", e);
         throw e;
       }),
-    enabled: rcEnabled && !!boundUser,
+    enabled: rcEnabled,
     staleTime: 60 * 1000,
   });
 
@@ -107,14 +114,15 @@ function useSubscriptionContext(userId: string | null) {
     staleTime: 300 * 1000,
   });
 
+  // Listen always (also before logIn finishes) so a purchase shows up instantly.
   useEffect(() => {
-    if (!rcEnabled || !boundUser) return;
-    const listener = (info: CustomerInfo) => queryClient.setQueryData(["revenuecat", "customer-info", boundUser], info);
+    if (!rcEnabled) return;
+    const listener = (info: CustomerInfo) => setLatest(info);
     Purchases.addCustomerInfoUpdateListener(listener);
     return () => {
       Purchases.removeCustomerInfoUpdateListener(listener);
     };
-  }, [queryClient, boundUser]);
+  }, []);
 
   const purchaseMutation = useMutation({
     // Try to link the signed-in user first (max LOGIN_TIMEOUT_MS). If that fails, still buy under the current
@@ -137,6 +145,8 @@ function useSubscriptionContext(userId: string | null) {
       }
       try {
         const { customerInfo } = await Purchases.purchasePackage(pkg);
+        setLatest(customerInfo);
+        console.log("[RevenueCat] purchase done; active entitlements:", Object.keys(customerInfo.entitlements.active));
         if (userId && !linked) setRelink((n) => n + 1);
         return customerInfo;
       } catch (e: any) {
@@ -148,10 +158,15 @@ function useSubscriptionContext(userId: string | null) {
 
   const restoreMutation = useMutation({
     mutationFn: () =>
-      Purchases.restorePurchases().catch((e) => {
-        console.warn("[RevenueCat] restorePurchases failed:", e);
-        throw e;
-      }),
+      Purchases.restorePurchases()
+        .then((info) => {
+          setLatest(info);
+          return info;
+        })
+        .catch((e) => {
+          console.warn("[RevenueCat] restorePurchases failed:", e);
+          throw e;
+        }),
   });
 
   const [previewUnlock, setPreviewUnlockState] = useState(false);
@@ -165,7 +180,7 @@ function useSubscriptionContext(userId: string | null) {
     storage.setItem(PREVIEW_UNLOCK_KEY, on);
   };
 
-  const info = customerInfoQuery.data;
+  const info = latest ?? customerInfoQuery.data;
   const hasEntitlement = info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER] !== undefined;
   const previewUnlocked = previewUnlockAvailable && previewUnlock;
   const isSubscribed = FREE_FOR_ALL || hasEntitlement || previewUnlocked;
@@ -183,7 +198,7 @@ function useSubscriptionContext(userId: string | null) {
     identityReady,
     identityError,
     // Still resolving whether the user is premium.
-    isLoading: !previewUnlocked && rcEnabled && !identityError && (!boundUser || customerInfoQuery.isLoading),
+    isLoading: !previewUnlocked && rcEnabled && !latest && customerInfoQuery.isLoading,
     offeringsLoading: offeringsQuery.isLoading,
     purchase: purchaseMutation.mutateAsync,
     restore: restoreMutation.mutateAsync,

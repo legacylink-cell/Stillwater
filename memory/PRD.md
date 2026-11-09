@@ -99,3 +99,4 @@
 - Header art v2: misty-lake AI photo background (scripts/gen_header_photos.py + header_art.py), content kept in centre-safe area. Session Return falls back to home; '1 mindful minute' plural fix; 402 'couldn't confirm subscription' when RC says not premium but app thinks subscribed
 - In-app vibrant nature photos: src/scenes.ts (16 bundled jpgs in assets/images/scenes via scripts/gen_app_photos.py) on Today hero (time of day), session bg (ambient/kids mood), Breathe bg (pattern), Kids favourite cards
 - Scenes colour-graded to app palette (scripts/grade_scenes.py; originals in store_assets/scenes_raw): adults ink/sage/stone/cream 42% + softer sat + matte lift; kids night/lilac/sun 28%
+- Fix: purchase not unlocking. customer-info query now runs for anonymous RC user too, update listener always registered, purchase/restore CustomerInfo stored in 'latest' state and used for isSubscribed; isLoading no longer stuck when logIn fails

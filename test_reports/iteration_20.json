@@ -1,0 +1,26 @@
+{
+  "summary": "Tested the fix for 'purchase completed but features not unlocked' on the web preview (RevenueCat Test Store) at 390x844. Used a throwaway TEST_Buyer account so the seeded user_test0002 stays unsubscribed. The account was deleted afterwards. Flow: Profile showed 'Unlock the voice guide and Kids corner' and Today showed '3 free meditations to try'. Then Profile premium row -> paywall (offerings: Monthly $9.99, Yearly $79.99) -> paywall-subscribe-button -> paywall-confirm-modal 'Confirm test purchase' -> RevenueCat 'Test Store Purchase' sheet -> 'Test valid purchase'. Console logged 'purchase done; active entitlements: [pro]'. paywall-message showed 'Welcome to Premium. Enjoy every voice and story.' and paywall-active-state appeared right away. The paywall closed back to /profile. profile-premium-status read 'Active · voice & kids unlocked' and profile-usage-meter showed 0 of 30. After a full reload: home-free-tries hidden, Kids 'Favourite stories' section visible (kids-favorites-empty), Profile still Active. Restore on the paywall returned 'Premium restored.' Seeded user_test0002 still shows home-free-tries ('1 free meditations to try'). Regression: Today, Breathe, Kids and Journey tabs render. quick-start-5 opens session-screen. No pageerrors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Minor (cross-account edge case): the customer-info query key falls back to 'anonymous' whenever boundUser is null or stale, and its cache is never cleared on logout. On native, RevenueCat keeps the last appUserID, so after user A logs out and user B logs in, or if Purchases.logOut fails (boundUser is still set to null), B can be shown A's 'pro' entitlement until logIn(B) succeeds or the 60s staleTime refetch. Consider calling queryClient.removeQueries(['revenuecat','customer-info']) on userId change and using data only when boundUser === userId or boundUser is null with no previous user.",
+    "Production note: REVENUECAT_SECRET_API_KEY is not set in backend/.env, so the server trusts the client free_try flag for premium checks. Set it before release."
+  ],
+  "critical_code_review_comments": [
+    "revenuecat.tsx: the fix looks correct. The query is always enabled, the update listener is registered unconditionally, purchase and restore results are written to `latest`, and `info = latest ?? query.data`. isLoading is no longer tied to logIn. `latest` is reset when userId changes.",
+    "paywall.tsx: the success check uses info.entitlements.active?.pro directly. REVENUECAT_ENTITLEMENT_IDENTIFIER would be safer."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Registered a throwaway TEST_Buyer user (user_8349ecddcb27) and bought Premium in the RevenueCat Test Store. The app user was then deleted via /api/auth/delete-account (200). The RevenueCat test-store customer record remains (can't be deleted from here).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The RevenueCat web test-store sheet renders in the DOM with buttons 'Test valid purchase', 'Test failed purchase' and 'Cancel'. Click them via page.get_by_text(..., exact=True). Use a freshly registered TEST_ user for purchase tests so the seeded user_test0002 stays unsubscribed. Set localStorage about_me_prompted=true to skip the About-me redirect.",
+  "rca_of_issue": "Before the fix, isSubscribed came only from a React Query cache keyed by boundUser. That query was disabled until Purchases.logIn succeeded, purchase results were never written into it, and the update listener was only registered after logIn. So a successful purchase never changed isSubscribed. Verified fixed on web: the entitlement shows instantly and persists across reloads."
+}

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Press } from "@/src/components/press";
 import { APPLE_EULA_URL, openLink, PRIVACY_URL, TERMS_URL } from "@/src/legal";
-import { isTestStore, useSubscription } from "@/src/revenuecat";
+import { isTestStore, REVENUECAT_ENTITLEMENT_IDENTIFIER, useSubscription } from "@/src/revenuecat";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const BENEFITS: [string, string, string][] = [
@@ -80,7 +80,7 @@ export default function Paywall() {
     setMessage(null);
     try {
       const info = await sub.purchase(selected);
-      if (info.entitlements.active?.pro) {
+      if (info.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER]) {
         setMessage({ text: "Welcome to Premium. Enjoy every voice and story." });
         setTimeout(() => router.back(), 900);
       } else {
@@ -108,7 +108,7 @@ export default function Paywall() {
     try {
       const info = await sub.restore();
       setMessage(
-        info.entitlements.active?.pro
+        info.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER]
           ? { text: "Premium restored." }
           : { text: "No previous purchases found for this account.", error: true },
       );
