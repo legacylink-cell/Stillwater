@@ -94,3 +94,4 @@
 - Submission fixes: support page links -> Netlify privacy/terms; paywall always shows price / period + auto-renew line; reviewer notes use applereview@stillwater.app; privacy adds content reports + server logs, Children section rewritten
 
 - RevenueCat identity root-cause fix: identityReady used originalAppUserId (stays $RCAnonymousID after logIn forever). Now boundUser===userId; logIn retries w/ backoff; purchase tries logIn (5s timeout) then buys anyway and relinks; all failures console.warn. Paywall header moved outside ScrollView, iOS sheet no top inset.
+- App name fix: CFBundleDisplayName/CFBundleName=Stillwater in ios.infoPlist, version 1.0.1
