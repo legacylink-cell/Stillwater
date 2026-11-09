@@ -6,7 +6,9 @@ import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 type FeatherName = "feather" | "sunrise" | "droplet" | "moon" | "star" | "award" | "clock" | "heart";
 
-const BADGES: { id: string; icon: FeatherName; title: string; goal: string; earned: (s: Stats) => boolean }[] = [
+export type Badge = { id: string; icon: FeatherName; title: string; goal: string; earned: (s: Stats) => boolean };
+
+export const BADGES: Badge[] = [
   { id: "first", icon: "feather", title: "First breath", goal: "Finish 1 session", earned: (s) => s.total_sessions >= 1 },
   { id: "streak3", icon: "sunrise", title: "3 days of calm", goal: "3-day streak", earned: (s) => s.longest_streak >= 3 },
   { id: "streak7", icon: "droplet", title: "7 days of calm", goal: "7-day streak", earned: (s) => s.longest_streak >= 7 },
@@ -16,6 +18,12 @@ const BADGES: { id: string; icon: FeatherName; title: string; goal: string; earn
   { id: "minutes60", icon: "clock", title: "1 calm hour", goal: "60 minutes total", earned: (s) => s.total_minutes >= 60 },
   { id: "minutes300", icon: "heart", title: "5 calm hours", goal: "300 minutes total", earned: (s) => s.total_minutes >= 300 },
 ];
+
+/** Badges earned by going from `prev` to `next` stats (e.g. by the session just saved). */
+export function newlyEarned(prev?: Stats, next?: Stats): Badge[] {
+  if (!prev || !next) return [];
+  return BADGES.filter((b) => b.earned(next) && !b.earned(prev));
+}
 
 export function JourneyBadges({ stats }: { stats?: Stats }) {
   const styles = useStyles();

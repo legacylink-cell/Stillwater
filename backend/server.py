@@ -138,6 +138,32 @@ class GenerateRequest(BaseModel):
 
 FREE_TRIES = 3        # AI meditations a free user can try (lifetime)
 MONTHLY_CAP = 30      # fair use: new AI meditations/stories per calendar month (UTC)
+REVENUECAT_SECRET_API_KEY = os.environ.get("REVENUECAT_SECRET_API_KEY", "")
+RC_ENTITLEMENT = "pro"
+_premium_cache: dict = {}  # user_id -> (expires_at_monotonic, is_premium)
+
+
+async def has_premium(uid: str) -> Optional[bool]:
+    """Ask RevenueCat whether this user has an active 'pro' entitlement.
+    Returns None when the server can't tell (no key / RevenueCat unreachable)."""
+    if not REVENUECAT_SECRET_API_KEY:
+        return None
+    hit = _premium_cache.get(uid)
+    if hit and hit[0] > time.monotonic():
+        return hit[1]
+    try:
+        async with httpx.AsyncClient(timeout=6) as client:
+            r = await client.get(f"https://api.revenuecat.com/v1/subscribers/{uid}",
+                                 headers={"Authorization": f"Bearer {REVENUECAT_SECRET_API_KEY}"})
+        r.raise_for_status()
+        ent = (r.json().get("subscriber", {}).get("entitlements") or {}).get(RC_ENTITLEMENT)
+        exp = ent and ent.get("expires_date")
+        active = bool(ent) and (not exp or datetime.fromisoformat(exp.replace("Z", "+00:00")) > now_utc())
+    except Exception as e:  # noqa: BLE001
+        logger.warning("RevenueCat premium check failed for %s: %s", uid, e)
+        return None
+    _premium_cache[uid] = (time.monotonic() + (300 if active else 30), active)
+    return active
 
 
 def month_start() -> datetime:
@@ -551,10 +577,17 @@ async def personal_context(uid: str) -> str:
 async def generate_script(body: GenerateRequest, request: Request):
     user = await get_current_user(request)
     usage = await usage_for(user.user_id)
+    # The server decides who is Premium (RevenueCat); the app's flag is only used if RevenueCat can't be reached.
+    premium = await has_premium(user.user_id)
+    free_try = body.free_try if premium is None else not premium
     if usage["month_used"] >= MONTHLY_CAP:
         raise HTTPException(status_code=429, detail=f"You've created {MONTHLY_CAP} new meditations this month. "
                             f"Your saved ones are always here, and new ones refresh on {(month_start() + timedelta(days=32)).replace(day=1).strftime('%B %-d')}.")
-    if body.free_try and usage["free_tries_used"] >= FREE_TRIES:
+    if free_try and usage["free_tries_used"] >= FREE_TRIES:
+        if premium is False and not body.free_try:
+            # The app thinks this person subscribed, but RevenueCat hasn't linked the purchase to the account yet.
+            raise HTTPException(status_code=402, detail="We couldn't confirm your subscription yet. Open Premium and tap "
+                                "Restore purchases, then try again.")
         raise HTTPException(status_code=402, detail="You've used your free meditations. Start Premium to keep creating.")
     script_id = uuid.uuid4().hex
     kids = body.audience == "kids"
@@ -586,7 +619,7 @@ async def generate_script(body: GenerateRequest, request: Request):
             title = lines[0].strip()[:80] or f"{body.mood.title()} meditation"
             content = lines[1].strip() if len(lines) > 1 else full
             doc = Script(id=script_id, user_id=user.user_id, mood=body.mood, duration_min=body.duration_min,
-                         title=title, content=content, audience=body.audience, free_try=body.free_try,
+                         title=title, content=content, audience=body.audience, free_try=free_try,
                          created_at=now_utc().isoformat())
             await db.scripts.insert_one(doc.model_dump())
             yield f"data: {json.dumps({'type': 'done', 'script': doc.model_dump()})}\n\n"

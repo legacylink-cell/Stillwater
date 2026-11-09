@@ -9,7 +9,10 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Slider from "@react-native-community/slider";
-import { api, type Script } from "@/src/api";
+import { api, tzOffset, type Script, type Stats } from "@/src/api";
+import { BadgeCelebration } from "@/src/components/badge-celebration";
+import { newlyEarned, type Badge } from "@/src/components/journey-badges";
+import { maybeAskForReview } from "@/src/review";
 import {
   ambientLevelFor,
   AMBIENTS,
@@ -32,6 +35,10 @@ import { VoiceChip } from "@/src/components/voice-picker";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
+const mins = (secs: number) => {
+  const m = Math.round(secs / 60) || 1;
+  return `${m} mindful ${m === 1 ? "minute" : "minutes"}`;
+};
 const SLEEP_OPTIONS = [5, 15, 30];
 const SLEEP_FADE_SEC = 45;
 
@@ -87,7 +94,7 @@ export default function Session() {
     }
   };
   const [spent, setSpent] = useState(0); // seconds elapsed
-  const [done, setDone] = useState<null | { secs: number; ok: boolean; guest?: boolean }>(null);
+  const [done, setDone] = useState<null | { secs: number; ok: boolean; guest?: boolean; earned?: Badge[] }>(null);
   const [voice, setVoice] = useState<"off" | "loading" | "ready" | "error" | "locked" | "consent">(params.scriptId ? "loading" : "off");
   const [muted, setMuted] = useState(false);
   const anchor = useRef<{ at: number; base: number }>({ at: 0, base: 0 });
@@ -240,6 +247,9 @@ export default function Session() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sleep]);
 
+  // Opened from a link/notification there may be nothing to go back to.
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
+
   const finish = async (secs: number) => {
     if (finished.current) return;
     finished.current = true;
@@ -249,7 +259,7 @@ export default function Session() {
     if (!keepLullaby) stopAmbient();
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (secs < 30) {
-      router.back();
+      leave();
       return;
     }
     if (keepLullaby) startSleep(prefs.sleepMin);
@@ -258,6 +268,8 @@ export default function Session() {
       return;
     }
     try {
+      const statsPath = `/stats?tz_offset_min=${tzOffset()}`;
+      const before = await api<Stats>(statsPath).catch(() => undefined);
       await api("/sessions", {
         method: "POST",
         body: {
@@ -269,10 +281,13 @@ export default function Session() {
           audience: params.audience === "kids" ? "kids" : "adult",
         },
       });
+      const after = await api<Stats>(statsPath).catch(() => undefined);
+      if (after) qc.setQueryData(["stats"], after);
       qc.invalidateQueries({ queryKey: ["stats"] });
       qc.invalidateQueries({ queryKey: ["sessions"] });
       qc.invalidateQueries({ queryKey: ["reflection"] });
-      setDone({ secs, ok: true });
+      setDone({ secs, ok: true, earned: newlyEarned(before, after) });
+      maybeAskForReview(after?.total_sessions);
     } catch {
       setDone({ secs, ok: false });
     }
@@ -364,7 +379,7 @@ export default function Session() {
               <Text style={styles.sleepGhostText}>Stop the lullaby now</Text>
             </Press>
           ) : null}
-          <Press testID="session-done-button" style={styles.sleepPrimary} onPress={() => router.back()}>
+          <Press testID="session-done-button" style={styles.sleepPrimary} onPress={leave}>
             <Text style={styles.sleepPrimaryText}>Done</Text>
           </Press>
           <Text style={styles.sleepNote}>Saved to your journey · {Math.round(done.secs / 60) || 1} min</Text>
@@ -381,12 +396,13 @@ export default function Session() {
           <Text style={styles.doneTitle}>Well done.</Text>
           <Text style={styles.doneSub} testID="session-complete-message">
             {done.ok
-              ? `${Math.round(done.secs / 60) || 1} mindful minutes added to your journey.`
+              ? `${mins(done.secs)} added to your journey.`
               : done.guest
-                ? `${Math.round(done.secs / 60) || 1} mindful minutes. Sign in to keep your streak and history.`
+                ? `${mins(done.secs)}. Sign in to keep your streak and history.`
                 : "Your session finished, but we couldn't save it. Check your connection."}
           </Text>
-          <Press testID="session-done-button" style={styles.primary} onPress={() => router.back()}>
+          <BadgeCelebration badges={done.earned ?? []} />
+          <Press testID="session-done-button" style={styles.primary} onPress={leave}>
             <Text style={styles.primaryText}>Return</Text>
           </Press>
         </Animated.View>

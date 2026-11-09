@@ -95,3 +95,5 @@
 
 - RevenueCat identity root-cause fix: identityReady used originalAppUserId (stays $RCAnonymousID after logIn forever). Now boundUser===userId; logIn retries w/ backoff; purchase tries logIn (5s timeout) then buys anyway and relinks; all failures console.warn. Paywall header moved outside ScrollView, iOS sheet no top inset.
 - App name fix: CFBundleDisplayName/CFBundleName=Stillwater in ios.infoPlist, version 1.0.1
+- Jun 2026: Rating prompt (src/review.ts, expo-store-review, once after 5th completed session), Badge celebration on session-complete (src/components/badge-celebration.tsx, newlyEarned diff of /stats before/after), Adult favourites row on Today (replay free), Server premium check has_premium() via RevenueCat REST v1 + REVENUECAT_SECRET_API_KEY (falls back to client flag if key missing/unreachable)
+- Header art v2: misty-lake AI photo background (scripts/gen_header_photos.py + header_art.py), content kept in centre-safe area. Session Return falls back to home; '1 mindful minute' plural fix; 402 'couldn't confirm subscription' when RC says not premium but app thinks subscribed

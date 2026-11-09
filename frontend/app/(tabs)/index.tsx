@@ -8,7 +8,7 @@ import { RefreshControl, ScrollView, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api, tzOffset, type Stats, type Usage } from "@/src/api";
+import { api, tzOffset, type Script, type Stats, type Usage } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
 import { usesNativeTabs } from "@/src/navigation";
@@ -46,6 +46,11 @@ export default function Home() {
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`), enabled: !!user });
   const first = user?.name?.split(" ")[0] ?? "friend";
+  const favs = useQuery({
+    queryKey: ["favorites", "adult"],
+    queryFn: () => api<Script[]>("/meditations?audience=adult&favorite=true"),
+    enabled: !!user,
+  });
 
   return (
     <View style={styles.root} testID="home-screen">
@@ -144,6 +149,34 @@ export default function Home() {
               </Press>
             ) : null}
           </View>
+
+          {user ? (
+            <View testID="home-favorites">
+              <Text style={styles.section}>Your favourites</Text>
+              {favs.data && favs.data.length > 0 ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.xl }} contentContainerStyle={styles.favRow}>
+                  {favs.data.map((s) => (
+                    <Press
+                      key={s.id}
+                      testID={`home-favorite-${s.id}`}
+                      style={styles.fav}
+                      onPress={() =>
+                        router.push({ pathname: "/session", params: { minutes: String(s.duration_min), kind: "ai", title: s.title, scriptId: s.id, mood: s.mood } })
+                      }
+                    >
+                      <Feather name="heart" size={16} color={colors.error} />
+                      <Text style={styles.favTitle} numberOfLines={2}>{s.title}</Text>
+                      <Text style={styles.favSub}>{s.duration_min} min · replay free</Text>
+                    </Press>
+                  ))}
+                </ScrollView>
+              ) : (
+                <Text style={styles.favEmpty} testID="home-favorites-empty">
+                  Tap the heart during a meditation to keep it here. Replays never use a monthly meditation.
+                </Text>
+              )}
+            </View>
+          ) : null}
 
           <View style={styles.today} testID="home-today-status">
             <Feather name={stats.data?.today_done ? "check-circle" : "circle"} size={18} color={colors.brandPrimary} />
@@ -259,4 +292,9 @@ const useStyles = makeStyles((c) => ({
   today: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.xl },
   todayText: { flex: 1, fontSize: 14, color: c.onSurfaceSecondary, lineHeight: 20 },
   err: { color: c.error, marginTop: spacing.md, fontSize: 13 },
+  favRow: { paddingHorizontal: spacing.xl, gap: spacing.md },
+  fav: { width: 168, backgroundColor: c.surfaceSecondary, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
+  favTitle: { fontSize: 15, fontWeight: "600", color: c.onSurface },
+  favSub: { fontSize: 12, color: c.muted },
+  favEmpty: { fontSize: 14, color: c.onSurfaceSecondary, lineHeight: 20 },
 }));
