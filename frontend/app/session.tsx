@@ -140,6 +140,7 @@ export default function Session() {
     onSuccess: (s) => {
       qc.setQueryData(["script", params.scriptId], s);
       qc.invalidateQueries({ queryKey: ["favorites"] });
+      qc.invalidateQueries({ queryKey: ["meditations"] });
     },
   });
   const isFav = favorite.isPending ? !!favorite.variables : !!script.data?.favorite;
@@ -423,8 +424,8 @@ export default function Session() {
       />
       {/* Photo shows strongly at the top, then melts into the page so the script stays easy to read. */}
       <LinearGradient
-        colors={[`${colors.surface}33`, `${colors.surface}D9`, colors.surface]}
-        locations={[0, 0.38, 0.62]}
+        colors={[`${colors.surface}B3`, `${colors.surface}40`, `${colors.surface}D9`, colors.surface]}
+        locations={[0, 0.16, 0.4, 0.62]}
         style={styles.fill}
       />
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>

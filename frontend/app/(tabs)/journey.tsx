@@ -2,11 +2,14 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, FlatList, RefreshControl, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api, tzOffset, type MedSession, type Stats } from "@/src/api";
+import { api, tzOffset, type MedSession, type Script, type Stats } from "@/src/api";
+import { replayHref } from "@/src/kids";
+import { kidsScene, todayScene } from "@/src/scenes";
 import { useAuth } from "@/src/auth";
 import { GuestPrompt } from "@/src/components/guest-prompt";
 import { JourneyBadges } from "@/src/components/journey-badges";
@@ -28,11 +31,32 @@ export default function Journey() {
   const { user } = useAuth();
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`), enabled: !!user });
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api<MedSession[]>("/sessions"), enabled: !!user });
+  const library = useQuery({ queryKey: ["meditations", "all"], queryFn: () => api<Script[]>("/meditations"), enabled: !!user });
   const qc = useQueryClient();
   const refresh = () => {
     stats.refetch();
     sessions.refetch();
+    library.refetch();
     qc.invalidateQueries({ queryKey: ["reflection"] });
+  };
+  const replaySession = (item: MedSession) => {
+    if (!item.script_id) return;
+    const s = library.data?.find((x) => x.id === item.script_id);
+    router.push(
+      s
+        ? replayHref(s)
+        : {
+            pathname: "/session",
+            params: {
+              minutes: String(Math.max(1, Math.round(item.duration_sec / 60))),
+              kind: "ai",
+              title: item.title,
+              scriptId: item.script_id,
+              mood: item.mood ?? undefined,
+              ...(item.audience === "kids" ? { audience: "kids", ambient: "lullaby" } : {}),
+            },
+          },
+    );
   };
 
   const Header = (
@@ -56,6 +80,28 @@ export default function Journey() {
       <Text style={styles.best} testID="journey-longest-streak">Longest streak · {stats.data?.longest_streak ?? 0} {stats.data?.longest_streak === 1 ? "day" : "days"}</Text>
       <JourneyBadges stats={stats.data} />
       <WeeklyReflection />
+      {library.data && library.data.length > 0 ? (
+        <View testID="journey-library">
+          <Text style={styles.section}>Your meditations</Text>
+          <Text style={styles.libHint}>Tap any one to listen again. Replays are always free.</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.xl }} contentContainerStyle={styles.libRow}>
+            {library.data.map((s) => (
+              <Press key={s.id} testID={`journey-replay-${s.id}`} style={styles.libCard} onPress={() => router.push(replayHref(s))}>
+                <Image source={s.audience === "kids" ? kidsScene(s.mood) : todayScene()} style={StyleSheet.absoluteFill} contentFit="cover" />
+                <LinearGradient colors={["transparent", "rgba(30,32,28,0.75)"]} locations={[0.2, 1]} style={StyleSheet.absoluteFill} />
+                <View style={styles.libPlay}>
+                  <Feather name="play" size={14} color={colors.onSurface} />
+                </View>
+                <View style={{ flex: 1 }} />
+                <Text style={styles.libTitle} numberOfLines={2}>{s.title}</Text>
+                <Text style={styles.libSub}>
+                  {s.duration_min} min{s.audience === "kids" ? " · Kids" : ""}{s.favorite ? " · ♥" : ""}
+                </Text>
+              </Press>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
       <Text style={styles.section}>Past sessions</Text>
     </View>
   );
@@ -96,7 +142,13 @@ export default function Journey() {
             </View>
           }
           renderItem={({ item }) => (
-            <View style={styles.row} testID={`session-row-${item.id}`}>
+            <Press
+              style={styles.row}
+              testID={`session-row-${item.id}`}
+              disabled={!item.script_id}
+              onPress={() => replaySession(item)}
+              accessibilityLabel={item.script_id ? `Replay ${item.title}` : item.title}
+            >
               <View style={styles.rowIcon}>
                 <Feather name={ICON[item.kind]} size={16} color={colors.onBrandTertiary} />
               </View>
@@ -115,7 +167,8 @@ export default function Journey() {
                 </Text>
               </View>
               <Text style={styles.rowMin}>{Math.max(1, Math.round(item.duration_sec / 60))} min</Text>
-            </View>
+              {item.script_id ? <Feather name="play-circle" size={20} color={colors.brandPrimary} testID={`session-replay-${item.id}`} /> : null}
+            </Press>
           )}
         />
       )}
@@ -151,6 +204,12 @@ const useStyles = makeStyles((c) => ({
   kidsPillText: { fontSize: 11, fontWeight: "700", color: c.onKidsSun },
   rowSub: { fontSize: 12, color: c.muted, marginTop: 2 },
   rowMin: { fontSize: 14, color: c.onSurfaceSecondary, fontVariant: ["tabular-nums"] },
+  libHint: { fontSize: 13, color: c.onSurfaceSecondary, marginTop: -spacing.sm, marginBottom: spacing.md },
+  libRow: { paddingHorizontal: spacing.xl, gap: spacing.md },
+  libCard: { width: 150, height: 150, borderRadius: radius.lg, overflow: "hidden", padding: spacing.md, backgroundColor: c.surfaceSecondary },
+  libPlay: { width: 30, height: 30, borderRadius: 15, backgroundColor: "rgba(255,255,255,0.88)", alignItems: "center", justifyContent: "center" },
+  libTitle: { fontSize: 14, fontWeight: "600", color: "#FFFFFF" },
+  libSub: { fontSize: 11, color: "#FFFFFF", opacity: 0.85, marginTop: 2 },
   emptyWrap: { alignItems: "center", paddingVertical: spacing.xl, gap: spacing.lg },
   stones: { width: 180, height: 180, borderRadius: radius.lg },
   emptyTitle: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface },

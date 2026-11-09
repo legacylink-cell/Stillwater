@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend test of the 'replay completed meditations' fix on Journey (web preview 390x844, user_test0001 via localStorage bypass). Your meditations (journey-library) shows all 29 saved scripts from GET /api/meditations as journey-replay-{id} cards, both adult and kids. Tapping an adult card (6a3d17ec... 'Settling Into Steady Breath') opens session-screen with the matching title and script text (877 chars). Tapping a kids card (a5894c90... 'The Sleepy Owl and the Moon Blanket') opens the session with audience=kids, ambient=lullaby, the kids night scene and the Lullaby chip on. Past sessions rows that have a script_id (one created TEST_replay_adult row plus the seeded kids 'Sleepy Bunny's Moonlight Hop' row) show session-replay-{id}, have an aria-label of 'Replay ...' and open the right session. Breathing and timer rows have aria-disabled=true, no play icon, and tapping does nothing. Replays made no POST/generate calls, and /api/usage was the same before and after (free_tries_used 0, month_used 0). Regression checks: stats, the 8 milestone badges and weekly-reflection render. A Today favourite added from a replay shows as home-favorite-{id} and opens the session; the favourite was set back to false afterwards. No page errors. Deprecated packages: none in the files under review.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Journey library cache", "issue": "The Journey library query ['meditations','all'] is never invalidated. Favouriting from a replay and closing back to Journey still shows the card without ' · ♥' (verified). Newly generated meditations also will not appear in 'Your meditations' until the user pulls to refresh or the screen remounts, because generate.tsx only invalidates ['usage'] and session.tsx favourite onSuccess only invalidates ['favorites']. Reference: app/session.tsx:140-143, app/generate.tsx:87,95", "testID": "journey-replay-{id}", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "session (kids replay)", "issues": ["The dark title text 'The Sleepy Owl and the Mo...' has low contrast over the bright fairy-light kids scene at the top bar."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "In the session.tsx favourite onSuccess and in generate.tsx onSuccess, add qc.invalidateQueries({ queryKey: ['meditations'] }) so the Journey library shows new scripts and favourite hearts without a manual refresh.",
+    "(Minor) In journey.tsx replaySession fallback (script not in the library or library not loaded yet), pass the session's audience and duration (item.audience, Math.round(item.duration_sec/60)) instead of a hardcoded minutes '5' and adult styling. Otherwise a kids row tapped before the library loads opens with adult styling.",
+    "(Minor) Add a scrim or text shadow behind the session top bar title on bright kids scenes."
+  ],
+  "critical_code_review_comments": [
+    "journey.tsx:45 fallback route hardcodes minutes '5' and drops audience. A kids session tapped before library.data resolves (or whose script was deleted) opens adult-styled with the wrong duration. A deleted script also shows a play icon that leads to an error and retry state.",
+    "journey.tsx renders all saved scripts in a non-virtualised horizontal ScrollView (29 now). This is fine today, but consider a FlatList with horizontal, or a limit plus 'See all', as the library grows."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of the requested flows passed; 1 medium cache-staleness issue"},
+  "seed_data_creation": "Created med_session 9f3854d3722d474296dcecf0559e9874 (TEST_replay_adult, script_id 6a3d17ec...) for user_test0001 through POST /api/sessions and deleted it by id afterwards. Toggled favourite on script 6a3d17ec... and set it back to false.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Before this run, user_test0001 had only one med_session with a script_id (98026aea..., a kids script). To test adult row replay, create one through POST /api/sessions with script_id 6a3d17ec01504b9683c56d76421cc9b4. Today favourites is adult-only (audience=adult&favorite=true), and user_test0001 has no adult favourites, so home-favorites-empty is expected. On web the session shows 'Hear it read aloud with Premium' for user_test0001.",
+  "rca_of_issue": "The original bug (no way to replay) is fixed. Journey now lists every saved script and makes script-backed session rows tappable through replayHref(). The only remaining gap is that the cache is not invalidated for the new library query."
+}

@@ -18,4 +18,10 @@ export function storySessionHref(s: Script): Href {
   };
 }
 
+/** Replays any saved meditation or story (grown-up or kids). Replays never create a new script. */
+export function replayHref(s: Script): Href {
+  if (s.audience === "kids") return storySessionHref(s);
+  return { pathname: "/session", params: { minutes: String(s.duration_min), kind: "ai", title: s.title, scriptId: s.id, mood: s.mood } };
+}
+
 export const KIDS_FAVORITES_PATH = "/meditations?audience=kids&favorite=true";

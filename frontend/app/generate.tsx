@@ -85,6 +85,7 @@ export default function Generate() {
       );
       setScript(s);
       qc.invalidateQueries({ queryKey: ["usage"] });
+      qc.invalidateQueries({ queryKey: ["meditations"] });
       // Start recording the narrator's voice right away so it's ready by the time the session opens.
       if (isSubscribed || s.free_try) api(`/meditations/${s.id}/audio?voice=${prefs.voice}`, { method: "POST" }).catch(() => {});
       if (kids && n.trim()) storage.setItem("kids_note", n.trim());
