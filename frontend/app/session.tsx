@@ -27,6 +27,7 @@ import {
   setAmbient,
   stopAmbient,
   stopNarration,
+  LOCK_SCREEN_ARTWORK,
   stopSoundsSession,
   pauseTone,
   playTone,
@@ -179,7 +180,7 @@ export default function Session() {
       await prepareNarration(`${process.env.EXPO_PUBLIC_BACKEND_URL}${url}`);
       try {
         // Lock-screen controls keep narration playing with the screen off (required for long playback on Android).
-        getNarrator()?.setActiveForLockScreen(true, { title: titleRef.current, artist: "Stillwater" });
+        getNarrator()?.setActiveForLockScreen(true, { title: titleRef.current, artist: "Stillwater", artworkUrl: LOCK_SCREEN_ARTWORK });
       } catch {}
       setVoice("ready");
     } catch (e) {

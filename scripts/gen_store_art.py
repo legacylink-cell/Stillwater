@@ -19,7 +19,14 @@ STYLE = (
     "dusky blue. Keep the top third calm and simple (soft sky or haze) for a headline, and the middle mostly open. "
     "No text, no letters, no logos, no phones, no screens, no UI."
 )
+WIDE = STYLE.replace("Tall vertical portrait composition (9:19)", "Wide landscape panorama composition (16:9)").replace(
+    "Keep the top third calm and simple (soft sky or haze) for a headline, and the middle mostly open.",
+    "Keep the left third calm and simple (soft sky, mist and still water) for a headline; main subject on the far right.",
+)
 PROMPTS = {
+    "banner": f"A wide moonlit lake at night, a woman peacefully asleep floating on a glowing lily pad on the far right, "
+              f"gentle luminous sound waves rippling across the water, fireflies, a soft crescent moon, distant misty hills. "
+              f"Finally letting go. {WIDE}",
     "hero": f"A tired woman finally asleep, smiling softly, floating on a calm moonlit lake on a glowing lily pad, "
             f"tiny fireflies, ripples of gentle light spreading from her. A feeling of finally letting go. {STYLE}",
     "brainwaves": f"A translucent glowing human head in profile made of soft light, slow luminous sound waves flowing "

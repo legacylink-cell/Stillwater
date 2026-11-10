@@ -1,5 +1,5 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 import asyncio
 import re
 import secrets
@@ -847,6 +847,15 @@ async def voice_sample(voice: VoiceId):
 @api_router.get("/")
 async def root():
     return {"message": "Stillwater API"}
+
+
+ARTWORK_PATH = Path(__file__).parent / "static" / "artwork.png"
+
+
+@api_router.get("/artwork.png")
+async def artwork():
+    """Stillwater artwork for the iPhone lock screen / Control Center player."""
+    return FileResponse(ARTWORK_PATH, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
 
 
 SUPPORT_EMAIL = "design@mozeid.com"

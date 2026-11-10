@@ -73,6 +73,9 @@ const TONES: Record<WaveId, number> = {
   hz528: require("../assets/sounds/brainwaves/hz528.mp3"),
 };
 
+// Artwork shown on the iPhone lock screen / Control Center while audio plays.
+export const LOCK_SCREEN_ARTWORK = `${process.env.EXPO_PUBLIC_BACKEND_URL}/api/artwork.png`;
+
 let tonePlayer: AudioPlayer | null = null;
 let toneKind: WaveId | "off" = "off";
 let toneLevel = 0.6;
@@ -106,7 +109,7 @@ export async function setTone(kind: WaveId | "off", play: boolean, lockScreenTit
   tonePlayer.volume = toneLevel;
   if (lockScreenTitle) {
     try {
-      tonePlayer.setActiveForLockScreen(true, { title: lockScreenTitle, artist: "Stillwater" });
+      tonePlayer.setActiveForLockScreen(true, { title: lockScreenTitle, artist: "Stillwater", artworkUrl: LOCK_SCREEN_ARTWORK });
     } catch {}
   }
   if (play) tonePlayer.play();

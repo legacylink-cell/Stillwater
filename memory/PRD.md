@@ -110,3 +110,5 @@
 - Free users: read all info + 60-second preview, then Unlock → paywall. Session screen has a "Brainwaves" chip row (Premium) layering a tone under any adult meditation.
 - Audio: synthesized by /app/scripts/gen_brainwaves.py → assets/sounds/brainwaves/*.mp3, pads.mp3, piano.mp3.
 - 3D emotional App Store screenshots: art via scripts/gen_store_art.py (Nano Banana) + scripts/store_3d.py → store_assets/screenshots-3d(.zip). First 3 (search results): Quiet mind, Sleep finally (brainwaves), Bedtime without the battle.
+- Lock-screen artwork: GET /api/artwork.png (backend/static/artwork.png, app icon) passed as artworkUrl to setActiveForLockScreen (narrator + Sounds tone). Native-only; needs redeploy + new build.
+- Landscape promo images (5244x2950, 3840x2560, 1920x1280): scripts/store_banner.py → store_assets/landscape(.zip). Release notes: store_assets/release_notes_1.0.1.md
