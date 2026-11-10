@@ -7,7 +7,7 @@ import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api";
-import { playClip, stopClip } from "@/src/audio";
+import { playClip, stopClip, stopSoundsSession } from "@/src/audio";
 import { useAuth } from "@/src/auth";
 import { BREATHE_INTRO_CLIP, CALM_STEPS, stepSecs, type CalmAge } from "@/src/calm-now";
 import { Press } from "@/src/components/press";
@@ -34,6 +34,7 @@ export default function CalmNow() {
   mutedRef.current = muted;
 
   useEffect(() => {
+    stopSoundsSession();
     storage.getItem<CalmAge | null>(AGE_KEY, null).then(setLastAge);
     return () => stopClip();
   }, []);

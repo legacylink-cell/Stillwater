@@ -22,8 +22,30 @@ const S = {
 
 export function todayScene(d = new Date()) {
   const h = d.getHours();
-  return h < 12 ? S.today_morning : h < 18 ? S.today_afternoon : S.today_evening;
+  const time = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+  const m = d.getMonth(); // 0 = Jan
+  const season = m >= 2 && m <= 4 ? "spring" : m >= 8 && m <= 10 ? "autumn" : m === 11 || m <= 1 ? "winter" : "summer";
+  return SEASONAL[season][time];
 }
+
+const SEASONAL = {
+  summer: { morning: S.today_morning, afternoon: S.today_afternoon, evening: S.today_evening },
+  spring: {
+    morning: require("../assets/images/scenes/today_spring_morning.jpg"),
+    afternoon: require("../assets/images/scenes/today_spring_afternoon.jpg"),
+    evening: require("../assets/images/scenes/today_spring_evening.jpg"),
+  },
+  autumn: {
+    morning: require("../assets/images/scenes/today_autumn_morning.jpg"),
+    afternoon: require("../assets/images/scenes/today_autumn_afternoon.jpg"),
+    evening: require("../assets/images/scenes/today_autumn_evening.jpg"),
+  },
+  winter: {
+    morning: require("../assets/images/scenes/today_winter_morning.jpg"),
+    afternoon: require("../assets/images/scenes/today_winter_afternoon.jpg"),
+    evening: require("../assets/images/scenes/today_winter_evening.jpg"),
+  },
+} as const;
 
 export function ambientScene(ambient: string) {
   return ambient === "rain" ? S.scene_rain : ambient === "ocean" ? S.scene_ocean : ambient === "lullaby" ? S.scene_lullaby : S.scene_off;

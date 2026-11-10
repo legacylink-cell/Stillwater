@@ -1,5 +1,7 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 
+import type { WaveId } from "./brainwaves";
+
 // One shared narration player for the whole app, so two voices never overlap.
 let player: AudioPlayer | null = null;
 
@@ -45,6 +47,8 @@ const SOUNDS = {
   rain: require("../assets/sounds/rain.mp3"),
   ocean: require("../assets/sounds/ocean.mp3"),
   lullaby: require("../assets/sounds/lullaby.mp3"),
+  pads: require("../assets/sounds/pads.mp3"),
+  piano: require("../assets/sounds/piano.mp3"),
 } as const;
 
 export type Ambient = "off" | keyof typeof SOUNDS;
@@ -52,15 +56,82 @@ export const AMBIENTS: { id: Ambient; label: string; icon: string }[] = [
   { id: "off", label: "Silence", icon: "volume-x" },
   { id: "rain", label: "Rain", icon: "cloud-rain" },
   { id: "ocean", label: "Ocean", icon: "droplet" },
+  { id: "pads", label: "Soft pads", icon: "moon" },
+  { id: "piano", label: "Piano", icon: "star" },
   { id: "lullaby", label: "Lullaby", icon: "music" },
 ];
+
+// ---------- Brainwave tones (stereo binaural beats + traditional tones, loop seamlessly) ----------
+const TONES: Record<WaveId, number> = {
+  delta: require("../assets/sounds/brainwaves/delta.mp3"),
+  theta: require("../assets/sounds/brainwaves/theta.mp3"),
+  alpha: require("../assets/sounds/brainwaves/alpha.mp3"),
+  beta: require("../assets/sounds/brainwaves/beta.mp3"),
+  gamma: require("../assets/sounds/brainwaves/gamma.mp3"),
+  hz396: require("../assets/sounds/brainwaves/hz396.mp3"),
+  hz432: require("../assets/sounds/brainwaves/hz432.mp3"),
+  hz528: require("../assets/sounds/brainwaves/hz528.mp3"),
+};
+
+let tonePlayer: AudioPlayer | null = null;
+let toneKind: WaveId | "off" = "off";
+let toneLevel = 0.6;
+
+// The Sounds tab registers how to end its session, so a meditation opening on top can stop it cleanly.
+let soundsStop: (() => void) | null = null;
+export function registerSoundsStop(fn: (() => void) | null) {
+  soundsStop = fn;
+}
+export function stopSoundsSession() {
+  soundsStop?.();
+}
+
+export function getTonePlayer() {
+  return tonePlayer;
+}
+
+export function setToneLevel(level: number) {
+  toneLevel = level;
+  if (tonePlayer) tonePlayer.volume = level;
+}
+
+export async function setTone(kind: WaveId | "off", play: boolean, lockScreenTitle?: string) {
+  stopTone();
+  toneKind = kind;
+  if (kind === "off") return;
+  await ensureAudioMode();
+  if (toneKind !== kind) return; // changed again while waiting
+  tonePlayer = createAudioPlayer(TONES[kind]);
+  tonePlayer.loop = true;
+  tonePlayer.volume = toneLevel;
+  if (lockScreenTitle) {
+    try {
+      tonePlayer.setActiveForLockScreen(true, { title: lockScreenTitle, artist: "Stillwater" });
+    } catch {}
+  }
+  if (play) tonePlayer.play();
+}
+
+export function playTone() {
+  tonePlayer?.play();
+}
+
+export function pauseTone() {
+  tonePlayer?.pause();
+}
+
+export function stopTone() {
+  release(tonePlayer);
+  tonePlayer = null;
+  toneKind = "off";
+}
 
 let ambientPlayer: AudioPlayer | null = null;
 let ambientKind: Ambient = "off";
 let ambientLevel = 0.3;
 
 // Per-sound balance (rain is broadband noise, so it reads loudest).
-const SOUND_GAIN: Record<Exclude<Ambient, "off">, number> = { rain: 0.55, ocean: 0.8, lullaby: 1 };
+const SOUND_GAIN: Record<Exclude<Ambient, "off">, number> = { rain: 0.55, ocean: 0.8, lullaby: 1, pads: 0.85, piano: 0.9 };
 // Slider value (0–1) → actual level. Under a voice the soundscape always sits far back.
 export const ambientLevelFor = (slider: number, underVoice: boolean) => slider * (underVoice ? 0.3 : 0.9);
 

@@ -15,6 +15,7 @@ import { KIDS_FAVORITES_PATH, storySessionHref } from "@/src/kids";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";
 import { kidsScene } from "@/src/scenes";
+import { useScrollTopOnFocus } from "@/src/use-scroll-top";
 import { fonts, makeStyles, radius, spacing, useTheme, type ThemeColors } from "@/src/theme";
 
 const GAMES: { id: string; name: string; sub: string; icon: string; bg: keyof ThemeColors; fg: keyof ThemeColors }[] = [
@@ -28,6 +29,7 @@ export default function Kids() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const scrollRef = useScrollTopOnFocus();
   const { isSubscribed } = useSubscription();
   const { guest, exitGuest } = useAuth();
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
@@ -43,7 +45,7 @@ export default function Kids() {
         <Text style={styles.sub}>Calm stories and playful breathing for ages 4–10</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: bottomChrome + spacing.xl }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: bottomChrome + spacing.xl }} showsVerticalScrollIndicator={false}>
         <Press testID="kids-calm-now-button" style={styles.calmNow} onPress={() => router.push("/calm-now")}>
           <View style={styles.calmIcon}>
             <Feather name="wind" size={24} color={colors.kidsNight} />

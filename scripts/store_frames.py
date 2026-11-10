@@ -17,7 +17,7 @@ FRAMES = [
     ("3_session", "Close your eyes\nand simply listen", "Five soft guide voices, rain or ocean beneath", CREAM, INK),
     ("4_breathe", "Breathe slower\nin a minute", "Box, 4-7-8 and calm breathing", SAGE, CREAM),
     ("5_kids", "Bedtime, made\ngentle", "Calm stories & playful breathing for ages 4–10", NIGHT, CREAM),
-    ("6_journey", "Grow a quiet\ndaily habit", "Streaks, minutes and every session", CREAM, INK),
+    ("6_journey", "Replay every\nmeditation, free", "Your library, milestones and quiet streaks", CREAM, INK),
     ("7_calm_now", "Meltdown?\nCalm now.", "90 seconds of what to say and how to breathe", NIGHT, CREAM),
     ("8_badges", "Gentle milestones\nalong the way", "Celebrate 7 days of calm, and more", SAGE, CREAM),
     ("9_checkin", "How are you,\nreally?", "An evening check-in that shapes your next meditation", CREAM, INK),

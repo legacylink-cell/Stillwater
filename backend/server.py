@@ -100,7 +100,7 @@ Audience = Literal["adult", "kids"]
 
 
 class SessionCreate(BaseModel):
-    kind: Literal["meditation", "breathing", "ai"]
+    kind: Literal["meditation", "breathing", "ai", "brainwave"]
     title: str
     duration_sec: int = Field(ge=1, le=4 * 3600)
     mood: Optional[str] = None

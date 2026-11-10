@@ -101,3 +101,12 @@
 - Scenes colour-graded to app palette (scripts/grade_scenes.py; originals in store_assets/scenes_raw): adults ink/sage/stone/cream 42% + softer sat + matte lift; kids night/lilac/sun 28%
 - Fix: purchase not unlocking. customer-info query now runs for anonymous RC user too, update listener always registered, purchase/restore CustomerInfo stored in 'latest' state and used for isSubscribed; isLoading no longer stuck when logIn fails
 - Replay: Journey 'Your meditations' row (all saved scripts, replayHref in src/kids.ts) + tappable past-session rows with script_id
+- Tabs scroll to top on focus (src/use-scroll-top.ts); Journey library search + mood/favourite chips; app/premium-welcome.tsx after purchase; seasonal Today photos (scripts/gen_seasons.py, scenes.ts SEASONAL, northern-hemisphere months)
+- Polish: Journey chips 44px, web search outline off, native-tabs import (non-deprecated). Store screenshots 1-6 recaptured (scripts/capture_store.py core) incl. nature scenes + replay library caption
+
+## Brainwaves (Jun 2026, Premium)
+- Sounds tab (app/(tabs)/sounds.tsx): Today · Breathe · Sounds · Kids · Journey. Linked from Breathe and premium welcome/paywall. Today simplified (hero, quick sit, Calm now/check-in, favourites only when present). Opening a meditation stops a running Sounds session (registerSoundsStop). 5 research-backed binaural beats (Delta 2Hz sleep, Theta 6Hz, Alpha 10Hz, Beta 16Hz, Gamma 40Hz) + 3 traditional tones (396/432/528 Hz, labelled "Traditional practice"). Each has "How it helps" info + evidence label + disclaimer.
+- Sleep music under a frequency: Tone only / Soft pads / Piano / Rain / Ocean; timer 15/30/60/∞ with 45s fade; saves kind "brainwave" session (≥60s).
+- Free users: read all info + 60-second preview, then Unlock → paywall. Session screen has a "Brainwaves" chip row (Premium) layering a tone under any adult meditation.
+- Audio: synthesized by /app/scripts/gen_brainwaves.py → assets/sounds/brainwaves/*.mp3, pads.mp3, piano.mp3.
+- 3D emotional App Store screenshots: art via scripts/gen_store_art.py (Nano Banana) + scripts/store_3d.py → store_assets/screenshots-3d(.zip). First 3 (search results): Quiet mind, Sleep finally (brainwaves), Bedtime without the battle.

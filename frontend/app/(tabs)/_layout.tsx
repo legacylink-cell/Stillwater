@@ -1,6 +1,6 @@
 import { Feather } from "@react-native-vector-icons/feather";
 import { Tabs } from "expo-router";
-import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { NativeTabs } from "expo-router/native-tabs";
 import * as QuickActions from "expo-quick-actions";
 import { useQuickActionRouting } from "expo-quick-actions/router";
 import { useEffect } from "react";
@@ -45,6 +45,10 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Icon sf="wind" />
           <NativeTabs.Trigger.Label>Breathe</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="sounds">
+          <NativeTabs.Trigger.Icon sf="waveform" />
+          <NativeTabs.Trigger.Label>Sounds</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="kids">
           <NativeTabs.Trigger.Icon sf="star.fill" />
           <NativeTabs.Trigger.Label>Kids</NativeTabs.Trigger.Label>
@@ -79,6 +83,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: "Today", tabBarIcon: icon("sun"), tabBarButtonTestID: "tab-today" }} />
       <Tabs.Screen name="breathe" options={{ title: "Breathe", tabBarIcon: icon("wind"), tabBarButtonTestID: "tab-breathe" }} />
+      <Tabs.Screen name="sounds" options={{ title: "Sounds", tabBarIcon: icon("headphones"), tabBarButtonTestID: "tab-sounds" }} />
       <Tabs.Screen name="kids" options={{ title: "Kids", tabBarIcon: icon("star"), tabBarButtonTestID: "tab-kids" }} />
       <Tabs.Screen name="journey" options={{ title: "Journey", tabBarIcon: icon("activity"), tabBarButtonTestID: "tab-journey" }} />
     </Tabs>

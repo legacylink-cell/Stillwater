@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the new Brainwaves feature on the backend and frontend (375x667 web preview). Backend: 5/5 pytest pass. POST /api/sessions with kind 'brainwave' returns 200 and the session appears in GET; invalid kind returns 422; no auth returns 401; the other kinds still work. Frontend: home-brainwaves-card and breathe-brainwaves-link both open /brainwaves. The Breathe link preselects Delta for the 478 pattern and Alpha for box. All 8 wave-{id} cards select and update the hero. Every wave-info-{id} opens wave-about-{id} with the text, the evidence label and the best-for line, and collapses again. The disclaimer shows. bed-{off,pads,piano,rain,ocean} chips select. Free user (guest and user_test0001): button reads 'Play 60-sec preview', the countdown starts at 0:58 left, playback stops itself after 60s with the preview notice, and there are no timer chips. Subscribed user (user_test0002 / test_session_token_456): bw-timer-{15,30,60,0} show; the countdown reads 14:58 for 15 min; timer chips are locked while playing; switching wave and bed while playing works. Stopping after 63s POSTed kind=brainwave (200), showed 'Saved 1 min of Theta to your journey.' and the session appeared in Journey. Session screen: session-tone-row has off plus 8 chips. Subscribed users can select a tone, and play, pause and resume work. A non-subscribed user tapping a tone opens the paywall. The row is hidden for audience=kids. The paywall lists 'Brainwave sounds & sleep music'. premium-welcome-activity shows and opens /brainwaves. No page errors. One bug: the guest Unlock button does nothing useful.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Brainwaves Unlock (guest)", "issue": "Tapping Unlock as a guest calls router.push('/login'). The login route sits behind Stack.Protected guard={!user && !guest}, so a guest is sent back to Today ('/') and never reaches sign-in. Other guest gates (home, kids) call exitGuest(). Reference: /app/frontend/app/brainwaves.tsx:262", "testID": "brainwaves-unlock", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "brainwaves", "issues": ["The hero scene image is plain grey for about 1-2s on first load (expo-image transition 600ms plus image load). Consider a placeholder or a dominant-colour background.", "Timer chips (bw-timer-*) are 32px tall and bed chips are 36px, below the 44px touch target.", "The info toggle (wave-info-*) is 40px tall."]},
+      {"screen": "session", "issues": ["Tone chips (session-tone-*) are 36px tall, below 44px."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_brainwave_sessions.py", "/app/test_reports/pytest/pytest_brainwave.xml"],
+  "action_items": [
+    "brainwaves.tsx:262: for guests call exitGuest() from useAuth instead of router.push('/login'), matching index.tsx and kids.tsx.",
+    "Optional: session.tsx chooseTone sends guests to /paywall. Consider exitGuest() for guests, as on other screens.",
+    "Optional: brainwaves.tsx only saves a subscribed session from stop() (Stop button, timer end, or close X). If the screen unmounts any other way (Android hardware back, navigating away), the cleanup only calls stopTone/stopAmbient and listening time of 60s or more is lost. Consider saving in the unmount cleanup too.",
+    "Optional: raise timer, bed and tone chip heights to 44px, or add hitSlop.",
+    "Update /app/memory/test_credentials.md: user_test0001 (test_session_token_123) is no longer premium on the RC Test Store (Profile shows 'Unlock the voice guide…' and brainwaves shows the preview). user_test0002 (test_session_token_456) is now the premium account."
+  ],
+  "critical_code_review_comments": [
+    "A free user can replay the 60-second preview without limit (each Play restarts it). Fine if intended; otherwise track preview use.",
+    "Press does not seem to pass accessibilityState.selected to the web as aria-selected (wave-* and bed-* have no aria-selected). This is a minor accessibility gap; the visual state is correct.",
+    "Backend SessionCreate Literal includes 'brainwave' and journey.tsx ICON maps brainwave to 'activity'. Both are correct."
+  ],
+  "updated_files": ["/app/backend/tests/test_brainwave_sessions.py"],
+  "success_rate": {"backend": "100%", "frontend": "95% (1 guest-unlock routing bug)"},
+  "seed_data_creation": "None kept. The pytest sessions (user_test0001) were deleted by id in teardown. The UI-created brainwave session 4e8af820b4334f03a617ace6c1166097 (user_test0002) was deleted by id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Premium account on web is user_test0002 / test_session_token_456 (RC Test Store entitlement). user_test0001 / test_session_token_123 is currently NOT subscribed and can stand in for a free user. Wait about 6-8s after reload for RC identity. Saving a brainwave session needs 60s or more of playback before Stop. The 'GO_BACK not handled' console warning appears only when the session screen is opened by direct URL and then closed (no history), so it is a test artifact.",
+  "rca_of_issue": "Guest unlock: in _layout.tsx, Stack.Protected guard={!user && !guest} wraps 'login', so a guest cannot reach /login and expo-router falls back to '/'. The fix is exitGuest(), which clears guest mode so the login guard opens."
+}

@@ -27,7 +27,14 @@ import {
   setAmbient,
   stopAmbient,
   stopNarration,
+  stopSoundsSession,
+  pauseTone,
+  playTone,
+  setTone,
+  setToneLevel,
+  stopTone,
 } from "@/src/audio";
+import { WAVES, type WaveId } from "@/src/brainwaves";
 import { useAiConsent } from "@/src/ai-consent";
 import { useAuth } from "@/src/auth";
 import { useSubscription } from "@/src/revenuecat";
@@ -61,7 +68,7 @@ export default function Session() {
   }>();
   const { isSubscribed, isLoading: subLoading } = useSubscription();
   const consent = useAiConsent();
-  const { guest } = useAuth();
+  const { guest, exitGuest } = useAuth();
   const prefs = usePrefs();
   const [bg, setBg] = useState(prefs.bgVolume);
   useEffect(() => {
@@ -117,16 +124,33 @@ export default function Session() {
 
   // Load the chosen soundscape; it starts with the timer.
   useEffect(() => {
+    stopSoundsSession();
     setAmbient(ambient, false);
-    return () => stopAmbient();
+    return () => {
+      stopAmbient();
+      stopTone();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Optional brainwave tone layered beneath the meditation (Premium).
+  const [tone, setToneState] = useState<WaveId | "off">("off");
+  const chooseTone = (k: WaveId | "off") => {
+    if (k !== "off" && !isSubscribed) {
+      if (guest) exitGuest();
+      else router.push("/paywall");
+      return;
+    }
+    setToneState(k);
+    setTone(k, runningRef.current);
+  };
 
   // Keep the soundscape well beneath the narrator whenever she's speaking; the slider sets the level.
   const underVoice = voice !== "off" && voice !== "locked" && voice !== "consent" && voice !== "error" && !muted;
   useEffect(() => {
     if (sleepRef.current) return; // the sleep timer controls volume while fading
     setAmbientLevel(ambientLevelFor(bg, underVoice));
+    setToneLevel(underVoice ? 0.22 : 0.5);
   }, [underVoice, bg]);
 
   const chooseAmbient = (k: Ambient) => {
@@ -208,6 +232,7 @@ export default function Session() {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       stopNarration();
       stopAmbient();
+      stopTone();
       router.back();
       return true;
     });
@@ -258,6 +283,7 @@ export default function Session() {
     finished.current = true;
     setRunning(false);
     stopNarration();
+    stopTone();
     const keepLullaby = kids && ambientRef.current !== "off" && secs >= 30;
     if (!keepLullaby) stopAmbient();
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -321,9 +347,11 @@ export default function Session() {
       if (Platform.OS !== "web" && spent === 0) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       if (voice === "ready") getNarrator()?.play();
       playAmbient();
+      playTone();
     } else {
       if (voice === "ready") getNarrator()?.pause();
       pauseAmbient();
+      pauseTone();
     }
     setRunning((r) => !r);
   };
@@ -332,6 +360,7 @@ export default function Session() {
   const restartForNewVoice = () => {
     setRunning(false);
     pauseAmbient();
+    pauseTone();
     setSpent(0);
     setTotal(baseTotal);
   };
@@ -568,6 +597,33 @@ export default function Session() {
         </ScrollView>
       </View>
 
+      {!kids ? (
+        <View style={styles.ambientWrap} testID="session-tone-row">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ambientRow}>
+            <View style={styles.toneLabel}>
+              <Feather name="activity" size={15} color={colors.brandPrimary} />
+              <Text style={styles.toneLabelText}>Brainwaves</Text>
+              {!isSubscribed ? <Feather name="lock" size={12} color={colors.muted} /> : null}
+            </View>
+            {(["off", ...WAVES.map((w) => w.id)] as (WaveId | "off")[]).map((id) => {
+              const active = id === tone;
+              const label = id === "off" ? "Off" : WAVES.find((w) => w.id === id)!.short;
+              return (
+                <Press
+                  key={id}
+                  testID={`session-tone-${id}`}
+                  style={[styles.ambChip, active && styles.ambChipActive]}
+                  onPress={() => chooseTone(id)}
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.ambText, active && { color: colors.onSurfaceInverse }]}>{label}</Text>
+                </Press>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
       {ambient !== "off" ? (
         <View style={styles.volRow} testID="ambient-volume-row">
           <Feather name="volume" size={16} color={colors.muted} />
@@ -656,7 +712,7 @@ const useStyles = makeStyles((c) => ({
   ambientRow: { paddingHorizontal: spacing.xl, gap: spacing.sm, alignItems: "center" },
   ambChip: {
     flexShrink: 0,
-    height: 36,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
@@ -668,6 +724,8 @@ const useStyles = makeStyles((c) => ({
   },
   ambChipActive: { backgroundColor: c.surfaceInverse, borderColor: c.surfaceInverse },
   ambText: { fontSize: 13, fontWeight: "600", color: c.onSurfaceSecondary },
+  toneLabel: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingRight: spacing.xs },
+  toneLabelText: { fontSize: 13, fontWeight: "700", color: c.brandPrimary },
   volRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xl, height: 44 },
   slider: { flex: 1, height: 40 },
   night: { backgroundColor: c.kidsNight, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.xl },

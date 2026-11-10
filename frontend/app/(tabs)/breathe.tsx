@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -56,6 +57,7 @@ export default function Breathe() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
+  const router = useRouter();
   const { guest } = useAuth();
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
 
@@ -160,6 +162,13 @@ export default function Breathe() {
       </View>
 
       <View style={[styles.bottom, { paddingBottom: bottomChrome + spacing.xl }]}>
+        {!running ? (
+          <Press testID="breathe-brainwaves-link" style={styles.bwLink} onPress={() => router.push({ pathname: "/sounds", params: { wave: patternId === "478" ? "delta" : "alpha", t: String(Date.now()) } })}>
+            <Feather name="activity" size={16} color={colors.brandPrimary} />
+            <Text style={styles.bwText}>Add brainwave sounds</Text>
+            <Feather name="chevron-right" size={16} color={colors.brandPrimary} />
+          </Press>
+        ) : null}
         {saved ? <Text style={styles.saved} testID="breathe-saved-message">{saved}</Text> : null}
         <Press testID={running ? "breathe-stop-button" : "breathe-start-button"} style={[styles.btn, running && styles.btnGhost]} onPress={running ? stop : start}>
           <Feather name={running ? "square" : "play"} size={18} color={running ? colors.onSurface : colors.onBrandPrimary} />
@@ -214,4 +223,6 @@ const useStyles = makeStyles((c) => ({
   },
   btnGhost: { backgroundColor: c.surfaceTertiary },
   btnText: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "600" },
+  bwLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 44, alignSelf: "center", paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: `${c.surface}D9` },
+  bwText: { fontSize: 14, fontWeight: "600", color: c.brandPrimary },
 }));

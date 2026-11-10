@@ -51,7 +51,7 @@ export type AboutMe = {
 };
 export type MedSession = {
   id: string;
-  kind: "meditation" | "breathing" | "ai";
+  kind: "meditation" | "breathing" | "ai" | "brainwave";
   title: string;
   duration_sec: number;
   mood?: string | null;

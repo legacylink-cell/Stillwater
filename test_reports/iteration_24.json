@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only test of the Sounds tab move + simplified Today at 375x667 on the public preview URL. Every requested flow passed: 5 tabs, Sounds screen and controls, the guest bug fixes for brainwaves-unlock and the session-tone chips (both now go to /login), Breathe link preselects the right wave (incl. when Sounds is already open), premium-welcome-activity opens /sounds, simplified Today (favourites row only shows when the user has favourites), a Quick sit stops Sounds playback, all chips are 44px tall and scroll-to-top works on Today and Sounds. No console or page errors. Found 1 minor logic edge case and 1 small-screen layout note. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Sounds wave preselect from Breathe", "issue": "If the user arrives via breathe-brainwaves-link (4-7-8, wave=delta), then picks another wave by hand (e.g. Theta), then taps the Breathe link again with the same pattern, Sounds stays on Theta. The URL param is still 'delta', so the useEffect on params.wave doesn't fire again. Reference: /app/frontend/app/(tabs)/sounds.tsx:115-121. Fix: add a nonce/timestamp param to the push in breathe.tsx:166, or clear the param after applying it (router.setParams({wave: undefined})).", "testID": "breathe-brainwaves-link", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Sounds (375x667)", "issues": ["Fixed 280px hero + bottom panel (bed chips + timer chips + 56px play button, about 185px for premium) leave only about 140px of visible scroll area for the wave list on small phones. Consider shrinking the hero (e.g. 220px) or collapsing it on scroll."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_fav_user.py"],
+  "action_items": [
+    "LOW: Make the Breathe→Sounds preselect re-apply even when the wave param is unchanged (nonce param or clear the param after applying it) - sounds.tsx:115-121 / breathe.tsx:166",
+    "LOW (design): Reduce the Sounds hero height on small screens so the wave list has more visible room"
+  ],
+  "critical_code_review_comments": [
+    "sounds.tsx: when you arrive from the tab bar, the URL keeps the last ?wave=delta param (harmless, because the effect only fires when it changes).",
+    "index.tsx: unused styles card/cardIcon/cardTitle/cardSub/favEmpty are left over after the cards were removed; safe to delete.",
+    "Only session.tsx calls stopSoundsSession(). Breathe-tab start, calm-now and kids-breathing don't, so their audio could overlap a playing Sounds session (not tested; out of scope)."
+  ],
+  "updated_files": ["/app/backend/tests/seed_fav_user.py (new helper: creates a TEST_ user with one favourite meditation; 'delete <token>' removes it)"],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% of requested flows (9/9); 1 low-priority edge case"},
+  "seed_data_creation": "Created a throwaway user test_fav_1794277071@example.com (user_2417dd400464), generated 1 AI meditation and set it as a favourite, then deleted the account via /api/auth/delete-account (confirmed 0 users and 0 scripts left). Seeded users unchanged; premium user_test0002 ran under 60s of Sounds, so no session was saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the public URL https://app-store-journey-1.preview.emergentagent.com (frontend/.env key is EXPO_PUBLIC_BACKEND_URL; localhost https fails). Premium: test_session_token_456; wait about 7s after reload for RevenueCat. Neither seeded user has adult favourites; run backend/tests/seed_fav_user.py (it uses SSE generate) to make one, and delete it afterwards. To skip the about-me redirect for new users, set localStorage about_me_prompted='true'. Guest: login-guest-button."
+}

@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend test on the web preview at 390x844 using the localStorage token bypass. 1) Scroll-to-top works. Today (home-screen), Kids (kids-screen) and Journey (FlatList) were scrolled to the bottom (scrollTop 111, 422 and 1742), then I switched tabs (Breathe, Journey and Today) and came back. Each scrollTop was 0 and the first heading was visible. 2) Journey library search works (user_test0001, 29 scripts). 'OWL' gives the 6 Owl titles (case-insensitive). 'sleepy' gives 8 (title or mood match). 'CALM' gives 12 (mood). 'zzzqqq' gives 0 cards and shows journey-library-empty. The clear button empties the input, brings back all 29 cards and hides itself. Chips: __fav gives exactly the 3 favourites, anxious gives 6, calm + 'quiet' gives 6 (the filters combine), all gives 29. Tapping the filtered card (anxious + 'breath', 6a3d17ec) opens the matching session. 3) Premium welcome works end to end on user_test0002 with preview_unlock_all not set. Flow: paywall-subscribe-button, then 'Confirm test purchase', then RevenueCat 'Test valid purchase'. The console logged 'active entitlements: [pro]' and the app went to /premium-welcome with the correct title. Perk rows: mic goes to /voices, moon to /kids, heart to /journey and done to /. Feather goes to /generate, which redirects to /ai-consent?next=/generate because user_test0002 has not given AI consent (expected gate). 4) Seasonal photos are correct. With Date mocked to 6 dates, the hero file matched every time: Jan 8am winter_morning, Apr 2pm spring_afternoon, Jul 8pm today_evening (summer), Oct 9am autumn_morning, Dec 7pm winter_evening, Mar 1pm spring_afternoon. The greeting matched the time of day too. All 12 assets exist (1100x600, 106-239KB) and tsc --noEmit is clean. No page errors in any run. Deprecated packages detected: expo-router/unstable-native-tabs, which logs a runtime deprecation warning.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Today hero (winter_morning photo)", "issues": ["The small 'WRITTEN FOR YOU' label over the bright snowy sky is barely legible. Add a stronger top or middle gradient scrim or a text shadow for light seasonal photos."]},
+      {"screen": "Journey library", "issues": ["Filter chips are 36px tall, below the 44px touch target.", "On web the search TextInput draws a dark rectangular focus outline inside the rounded pill. Add outlineStyle: 'none' for web.", "journey-library-empty text sits very tight under the chips because libHint uses marginTop -8."]},
+      {"screen": "Premium welcome", "issues": ["Perk CTA text (brandPrimary sage on surfaceSecondary) has low contrast, roughly 3:1.", "There is no guard: /premium-welcome opens for non-premium users when visited directly. This is minor."]},
+      {"screen": "Paywall", "issues": ["On the web Test Store there are 2 confirmation steps: the app's 'Simulated purchase' sheet, then RevenueCat's own 'Test Store Purchase' page. This is fine for testing, but redundant."]}
+    ],
+    "react_native_issues": [
+      {"component": "expo-router/unstable-native-tabs", "issue": "Deprecated import. At runtime it logs '`expo-router/unstable-native-tabs` is deprecated. Use `expo-router/native-tabs` instead.' Reference: /app/frontend/app/(tabs)/_layout.tsx:3"}
+    ]
+  },
+  "test_report_links": [".screenshots/home-screen_returned.jpg", ".screenshots/search_owl.jpg", ".screenshots/post_purchase.jpg", ".screenshots/winter_morning.jpg"],
+  "action_items": [
+    "Change the import in app/(tabs)/_layout.tsx:3 from 'expo-router/unstable-native-tabs' to 'expo-router/native-tabs' (deprecation warning).",
+    "Optional: make the hero label readable on light seasonal photos (winter), raise Journey chip minHeight to 44, and remove the web focus outline on journey-library-search."
+  ],
+  "critical_code_review_comments": [
+    "use-scroll-top.ts: the scrollToOffset/scrollTo fallback is correct. On Journey the ref is null on first focus while sessions load, which is harmless because the list starts at the top anyway.",
+    "scenes.ts: the month and season mapping is correct. Hours 0-5 count as 'morning' (no night variant). This is acceptable but worth knowing.",
+    "paywall.tsx:85: router.replace('/premium-welcome') runs after a 700ms setTimeout with no cleanup. If the user closes the paywall within 700ms, the app still navigates. This is minor.",
+    "Journey search and filter state persists across tab switches. The page scrolls to the top but the filter stays applied. This is probably fine, but confirm it is the intended UX."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (4/4 features pass)"},
+  "seed_data_creation": "None. A RevenueCat Test Store purchase (pro annual, simulated) was made for user_test0002, which the request allowed, so user_test0002 now has the pro entitlement in the RC Test Store.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "user_test0002 now holds the RC Test Store 'pro' entitlement after this run's purchase, so for a non-premium paywall test, register a fresh TEST_ user. To mock dates on web, call page.add_init_script to override window.Date before reload; the hero <img> src contains the today_*.jpg file name. user_test0001 library moods: calm 12, bedtime 6, anxious 6, focused 3, sleepy 2; there are 3 favourites. On the Kids tab, user_test0001 briefly showed the 'Kids corner is part of Premium' banner right after load (the RC logIn is async)."
+}

@@ -14,6 +14,7 @@ const BENEFITS: [string, string, string][] = [
   ["mic", "A calm voice reads every meditation", "Close your eyes and simply listen"],
   ["star", "Kids corner", "Bedtime stories & playful breathing for ages 4–10"],
   ["edit-3", "30 new AI meditations a month", "Written for your mood. Replay saved ones anytime"],
+  ["activity", "Brainwave sounds & sleep music", "Delta for sleep, alpha for calm, gamma for focus"],
 ];
 
 const period = (pkg: PurchasesPackage) => (pkg.packageType === "ANNUAL" ? "year" : "month");
@@ -82,7 +83,7 @@ export default function Paywall() {
       const info = await sub.purchase(selected);
       if (info.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER]) {
         setMessage({ text: "Welcome to Premium. Enjoy every voice and story." });
-        setTimeout(() => router.back(), 900);
+        setTimeout(() => router.replace("/premium-welcome"), 700);
       } else {
         setMessage({
           text: "Your purchase went through, but Premium isn't active yet. Tap Restore purchases in a moment, or contact support.",

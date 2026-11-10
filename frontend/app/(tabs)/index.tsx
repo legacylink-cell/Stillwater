@@ -14,6 +14,7 @@ import { Press } from "@/src/components/press";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";
 import { todayScene } from "@/src/scenes";
+import { useScrollTopOnFocus } from "@/src/use-scroll-top";
 import { storage } from "@/src/utils/storage";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -44,6 +45,7 @@ export default function Home() {
   }, [user, router]);
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>(`/stats?tz_offset_min=${tzOffset()}`), enabled: !!user });
+  const scrollRef = useScrollTopOnFocus();
   const first = user?.name?.split(" ")[0] ?? "friend";
   const favs = useQuery({
     queryKey: ["favorites", "adult"],
@@ -81,6 +83,7 @@ export default function Home() {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{ paddingBottom: bottomChrome + spacing.xl }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={stats.isRefetching} onRefresh={() => { stats.refetch(); }} tintColor={colors.brandPrimary} />}
@@ -125,17 +128,6 @@ export default function Home() {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(220).duration(500)} style={styles.pad}>
-          <Press testID="home-breathe-card" style={styles.card} onPress={() => router.push("/breathe")}>
-            <View style={[styles.cardIcon, { backgroundColor: colors.brandSecondary }]}>
-              <Feather name="wind" size={20} color={colors.onBrandSecondary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>Breathe</Text>
-              <Text style={styles.cardSub}>Box, 4-7-8, or a simple slow rhythm</Text>
-            </View>
-            <Feather name="chevron-right" size={20} color={colors.muted} />
-          </Press>
-
           <View style={styles.quickActions}>
             <Press testID="home-calm-now-button" style={styles.qa} onPress={() => router.push("/calm-now")}>
               <Feather name="wind" size={18} color={colors.brandPrimary} />
@@ -149,10 +141,9 @@ export default function Home() {
             ) : null}
           </View>
 
-          {user ? (
+          {user && favs.data && favs.data.length > 0 ? (
             <View testID="home-favorites">
               <Text style={styles.section}>Your favourites</Text>
-              {favs.data && favs.data.length > 0 ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.xl }} contentContainerStyle={styles.favRow}>
                   {favs.data.map((s) => (
                     <Press
@@ -169,11 +160,6 @@ export default function Home() {
                     </Press>
                   ))}
                 </ScrollView>
-              ) : (
-                <Text style={styles.favEmpty} testID="home-favorites-empty">
-                  Tap the heart during a meditation to keep it here. Replays never use a monthly meditation.
-                </Text>
-              )}
             </View>
           ) : null}
 
@@ -256,7 +242,7 @@ const useStyles = makeStyles((c) => ({
   },
   heroCtaText: { color: c.onSurface, fontWeight: "600", fontSize: 15 },
   heroFree: { color: c.onSurfaceInverse, fontSize: 13, fontWeight: "600", marginTop: spacing.sm, opacity: 0.9 },
-  quickActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg },
+  quickActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing["2xl"] },
   qa: { flex: 1, minHeight: 56, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
   qaText: { flex: 1, fontSize: 14, fontWeight: "600", color: c.onSurface },
   section: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface, marginTop: spacing["2xl"], marginBottom: spacing.md },
@@ -274,20 +260,6 @@ const useStyles = makeStyles((c) => ({
   },
   quickNum: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface },
   quickUnit: { fontSize: 12, color: c.muted },
-  card: {
-    marginTop: spacing["2xl"],
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.lg,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.surfaceSecondary,
-  },
-  cardIcon: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  cardTitle: { fontSize: 16, fontWeight: "600", color: c.onSurface },
-  cardSub: { fontSize: 13, color: c.muted, marginTop: 2 },
   today: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.xl },
   todayText: { flex: 1, fontSize: 14, color: c.onSurfaceSecondary, lineHeight: 20 },
   err: { color: c.error, marginTop: spacing.md, fontSize: 13 },
@@ -295,5 +267,4 @@ const useStyles = makeStyles((c) => ({
   fav: { width: 168, backgroundColor: c.surfaceSecondary, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
   favTitle: { fontSize: 15, fontWeight: "600", color: c.onSurface },
   favSub: { fontSize: 12, color: c.muted },
-  favEmpty: { fontSize: 14, color: c.onSurfaceSecondary, lineHeight: 20 },
 }));
