@@ -44,7 +44,7 @@ export default function Redeem() {
     <View style={styles.root} testID="redeem-screen">
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
         <Text style={styles.title}>Promo code</Text>
-        <Press testID="redeem-close-button" style={styles.iconBtn} onPress={() => router.back()} accessibilityLabel="Close">
+        <Press testID="redeem-close-button" style={styles.iconBtn} onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} accessibilityLabel="Close">
           <Feather name="x" size={22} color={colors.onSurface} />
         </Press>
       </View>

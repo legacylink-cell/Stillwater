@@ -145,7 +145,7 @@ export default function Brainwaves() {
     storage.setItem("last_wave", wave.id);
     startedAt.current = Date.now();
     setToneLevel(BASE_TONE);
-    await setTone(wave.id, true, `${wave.name} · ${wave.state}`);
+    await setTone(wave.id, true, `${wave.name} · ${wave.state}`, wave.scene);
     await setAmbient(bed, true);
     setAmbientLevel(ambientLevelFor(BASE_BED, false));
     setPlaying(true);
@@ -155,7 +155,7 @@ export default function Brainwaves() {
   const pickWave = (w: Wave) => {
     setWave(w);
     if (!playing) setBed(w.defaultBed);
-    if (playing) setTone(w.id, true, `${w.name} · ${w.state}`);
+    if (playing) setTone(w.id, true, `${w.name} · ${w.state}`, w.scene);
   };
 
   const pickBed = (b: Ambient) => {

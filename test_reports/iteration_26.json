@@ -1,0 +1,50 @@
+{
+  "summary": "Tested the promo code dashboard from end to end (backend and UI) and the session and Sounds regression. Backend: 15/15 pytest passed (new test_admin_promo.py plus the existing test_promo_codes.py). Covered: 401 without auth, 403 for non-admins on all 4 admin endpoints, the is_admin flag on /auth/me, the list (4 seeded codes, FAMILY2026 = 36500 days / 10000 uses, no _id), create (uppercases and strips spaces, duplicate 409, 422 validation), PATCH pause (a paused code returns 404 on redeem) and un-pause, PATCH errors (404/400/422), and revoke (promo_premium_until becomes null, redemption shows revoked=true and active=false, unknown user 404). Seeded FAMILY2026 still redeems. Frontend (375x667): the admin sees profile-admin-promo-row and a non-admin does not. A non-admin opening /admin-promo sees admin-promo-denied. Create works (input uppercases/strips spaces, the max input keeps digits only, the length chip selects, the button is disabled when the form is invalid), the new card appears, and a duplicate shows 'That code already exists.' The toggle switches between On and Paused, expanding the people list shows the person with name, email and date, and Remove (window.confirm) changes the row to 'Removed' with '0 active'. The session timer counts down, pauses and closes with no page errors. Sounds play/stop on Alpha works with no errors. Found 1 security issue: admin access is decided only by email, and email/password registration never verifies the address. Also confirmed by node simulation that the reminder rotation fix can still repeat a message on consecutive days in timezones ahead of UTC.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "is_admin_doc / POST /api/auth/register", "issue": "SECURITY: admin access is granted only by matching users.email to ADMIN_EMAILS. /api/auth/register lets anyone create an email/password account for ANY address without verifying it. Anyone who registers design@mozeid.com (no user has it in the DB) or 6zj69hgnjs@privaterelay.appleid.com before the owner does becomes an admin. They can then read every redeemer's name and email, create lifetime codes and revoke users. Reproduced the same path: a password-registered TEST_admin@example.com listed in ADMIN_EMAILS got is_admin=true and full access. Also, /auth/apple (server.py:433) links an Apple sign-in to an existing account with the same email, so a squatter's password account would get merged with the owner's Apple login. Fix: require auth_provider=='apple' / an apple_sub for the relay email, OR allowlist by user_id or apple_sub, OR require email verification for password accounts before is_admin can be true.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "ADMIN_EMAILS env (server.py:72)", "issue": "When ADMIN_EMAILS is set it REPLACES the default list, so the owner's emails lose access unless they are repeated in the variable. Consider merging the env value with the defaults."},
+      {"endpoint": "POST /api/admin/promo", "issue": "The code has no character whitelist. '/', '?', '#' and similar are accepted, which breaks PATCH /admin/promo/{code} (the frontend does not encodeURIComponent the path). Restrict to [A-Z0-9_-]."},
+      {"endpoint": "POST /api/admin/promo/revoke", "issue": "Revoke removes ALL promo Premium (every code) and marks every redemption for that user revoked. This is fine as designed, but uses are not decremented, so a revoked person still counts toward max_uses. They also cannot re-redeem the same code (409). Confirm this is intended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "admin-promo denied 'Go back'", "issue": "When /admin-promo is opened directly (no history), 'Go back' does nothing (GO_BACK not handled). Use router.canGoBack() ? back() : replace('/'). The session close button showed the same GO_BACK warning on a deep link (the session 'leave' already does this correctly). The Go back button also has no testID.", "testID": "admin-promo-denied", "priority": "LOW"},
+      {"component": "admin-promo form error", "issue": "formError is not cleared when the user edits the code, so 'That code already exists.' stays until the next successful create.", "testID": "admin-promo-form-error", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "admin-promo", "issues": [
+        "A paused card applies opacity 0.6 to the whole card, including the expanded people list and the Remove button, which makes it look disabled and lowers contrast.",
+        "The person row puts 'email · date' on one line with numberOfLines=1, so the redeemed date is cut off at 375px. Put the date on its own line.",
+        "On web the Switch thumb is the default teal, which does not match the brand green track. Set thumbColor.",
+        "Profile 'Promo code dashboard' is a small underlined text link. Make sure the pressable is at least 44pt high."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_admin_promo.py", "/app/backend/tests/test_promo_codes.py", "/app/test_reports/pytest/pytest_results_iter26.xml"],
+  "action_items": [
+    "CRITICAL: harden admin detection. Don't trust unverified emails from password registration. Allowlist by apple_sub/user_id, or require auth_provider=='apple' (Apple verified email) for the admin emails. Optionally block password registration for addresses on the admin list.",
+    "Reminders (src/reminders.ts:189,195): the rotation index uses the UTC day number (Date.now()/86400000) while notification dates are local days. In UTC+ timezones the same message can fire on consecutive days. Node sim, TZ=Asia/Singapore: open at 08:30 on Jan 10, then 01:00 on Jan 11, and both days get message #3. Index by the local calendar day of `when` (e.g. Math.floor((when.getTime() - when.getTimezoneOffset()*60000)/86400000)). Apply the same fix to the check-in pick().",
+    "Restrict promo code characters to [A-Z0-9_-] (backend and input), and use encodeURIComponent in the PATCH path.",
+    "Admin denied screen: fall back to router.replace('/') when there is no history.",
+    "Clear formError on code change. Polish the paused-card opacity and the person row's date truncation."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1120 lines. Split admin/promo routes into their own module.",
+    "Account deletion correctly decrements uses and deletes redemptions, so the 'Deleted account' fallback name in the admin list is effectively unreachable.",
+    "admin-promo.tsx does not check auth `loading`. If the root layout doesn't gate on loading, the admin may briefly see the denied screen on a cold deep link.",
+    "Lock-screen artwork (audio.ts lockArtwork with the scene module) caused no runtime errors on web. It is native-only and was not verifiable here."
+  ],
+  "updated_files": ["/app/backend/tests/test_admin_promo.py (new)"],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% of tested flows; 2 low UI bugs"},
+  "seed_data_creation": "Temporarily added ADMIN_EMAILS (defaults plus test_admin@example.com) to backend/.env, then restored the original .env and restarted (non-admin now gets 403). All TEST_ users were deleted through delete-account. Test codes TEST3144F6, TESTUINEW and TESTUISEED were deleted. Seeded codes are back to uses=0 and active=true, there are 0 redemptions, and user_test0001 is unchanged.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To test admin: back up backend/.env, append ADMIN_EMAILS=\"design@mozeid.com,6zj69hgnjs@privaterelay.appleid.com,test_admin@example.com\", restart the backend, and run tests/test_admin_promo.py with EXPO_PUBLIC_BACKEND_URL (frontend .env uses EXPO_PUBLIC_BACKEND_URL, not EXPO_BACKEND_URL). Restore .env afterwards. Web token bypass: localStorage auth_token. The reminder sim is at /tmp/remsim.js (TZ arg plus open hour).",
+  "rca_of_issue": "Admin privilege escalation: is_admin_doc() compares users.email to an allowlist, but /auth/register stores any email without verifying it. Reminder repeat: day index = floor(UTC ms/day) while slots are local days, so the index for a local day changes depending on whether the app was opened before or after UTC midnight."
+}

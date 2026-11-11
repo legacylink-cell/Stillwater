@@ -65,10 +65,23 @@ class User(BaseModel):
     apple_linked: bool = False
     has_about: bool = False
     promo_premium_until: Optional[str] = None  # ISO time; Premium from a promo code until then
+    is_admin: bool = False
+
+
+# Accounts that can open the promo code dashboard. Only Sign in with Apple accounts qualify (Apple verifies the
+# email), so nobody can claim admin by registering one of these emails with a password.
+# Extra admins can be added with ADMIN_EMAILS="a@x.com,b@y.com" (added to, not replacing, the owner).
+OWNER_EMAILS = {"6zj69hgnjs@privaterelay.appleid.com"}
+ADMIN_EMAILS = OWNER_EMAILS | {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+
+
+def is_admin_doc(doc: dict) -> bool:
+    return bool(doc.get("apple_sub")) and (doc.get("email") or "").lower() in ADMIN_EMAILS
 
 
 def to_user(doc: dict) -> User:
-    return User(**doc, apple_linked=bool(doc.get("apple_sub")), has_about=bool(doc.get("about")))
+    doc = {k: v for k, v in doc.items() if k != "is_admin"}
+    return User(**doc, apple_linked=bool(doc.get("apple_sub")), has_about=bool(doc.get("about")), is_admin=is_admin_doc(doc))
 
 
 class DeleteAccountBody(BaseModel):
@@ -211,6 +224,88 @@ async def redeem_promo(body: PromoBody, request: Request):
     return {"premium_until": until, "days": promo["days"]}
 
 
+# ---------- Promo code dashboard (admins only) ----------
+async def require_admin(request: Request) -> User:
+    user = await get_current_user(request)
+    if not user.is_admin:
+        raise HTTPException(403, "Not allowed")
+    return user
+
+
+class PromoCreate(BaseModel):
+    code: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_\- ]+$")
+    days: int = Field(ge=1, le=36500)
+    max_uses: int = Field(ge=1, le=1000000)
+
+
+class PromoPatch(BaseModel):
+    active: Optional[bool] = None
+    days: Optional[int] = Field(default=None, ge=1, le=36500)
+    max_uses: Optional[int] = Field(default=None, ge=1, le=1000000)
+
+
+class RevokeBody(BaseModel):
+    user_id: str
+
+
+@api_router.get("/admin/promo")
+async def admin_list_promo(request: Request):
+    await require_admin(request)
+    codes = await db.promo_codes.find({}, {"_id": 0}).sort("code", 1).to_list(500)
+    reds = await db.promo_redemptions.find({}, {"_id": 0}).sort("redeemed_at", -1).to_list(5000)
+    users = {u["user_id"]: u for u in await db.users.find({"user_id": {"$in": list({r["user_id"] for r in reds})}},
+                                                              {"_id": 0, "user_id": 1, "email": 1, "name": 1, "promo_premium_until": 1}).to_list(5000)}
+    now = now_utc()
+    for c in codes:
+        c["redemptions"] = []
+        for r in reds:
+            if r["code"] != c["code"]:
+                continue
+            u = users.get(r["user_id"], {})
+            until = u.get("promo_premium_until")
+            c["redemptions"].append({
+                "user_id": r["user_id"], "name": u.get("name") or "Deleted account", "email": u.get("email"),
+                "redeemed_at": r["redeemed_at"], "revoked": bool(r.get("revoked")),
+                "active": bool(until) and datetime.fromisoformat(until) > now and not r.get("revoked"),
+            })
+    return codes
+
+
+@api_router.post("/admin/promo", status_code=201)
+async def admin_create_promo(body: PromoCreate, request: Request):
+    await require_admin(request)
+    code = re.sub(r"\s+", "", body.code).upper()
+    if await db.promo_codes.find_one({"code": code}):
+        raise HTTPException(409, "That code already exists.")
+    doc = {"code": code, "days": body.days, "max_uses": body.max_uses, "uses": 0, "active": True, "created_at": now_utc().isoformat()}
+    await db.promo_codes.insert_one(dict(doc))
+    return doc
+
+
+@api_router.patch("/admin/promo/{code}")
+async def admin_update_promo(code: str, body: PromoPatch, request: Request):
+    await require_admin(request)
+    upd = {k: v for k, v in body.model_dump().items() if v is not None}
+    if not upd:
+        raise HTTPException(400, "Nothing to change")
+    res = await db.promo_codes.update_one({"code": code.upper()}, {"$set": upd})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Code not found")
+    return await db.promo_codes.find_one({"code": code.upper()}, {"_id": 0})
+
+
+@api_router.post("/admin/promo/revoke")
+async def admin_revoke_promo(body: RevokeBody, request: Request):
+    """Removes someone's promo Premium (App Store subscriptions are untouched)."""
+    await require_admin(request)
+    res = await db.users.update_one({"user_id": body.user_id}, {"$unset": {"promo_premium_until": ""}})
+    if res.matched_count == 0:
+        raise HTTPException(404, "User not found")
+    await db.promo_redemptions.update_many({"user_id": body.user_id}, {"$set": {"revoked": True}})
+    _premium_cache.pop(body.user_id, None)
+    return {"ok": True}
+
+
 def month_start() -> datetime:
     n = now_utc()
     return n.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -297,6 +392,9 @@ async def register(body: RegisterBody):
         raise HTTPException(status_code=422, detail="Please enter a valid email address")
     if await db.users.find_one({"email": email}, {"_id": 1}):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
+    if email.endswith("@privaterelay.appleid.com") or email in ADMIN_EMAILS:
+        # Apple relay / team emails belong to Sign in with Apple only.
+        raise HTTPException(status_code=409, detail="Please use Sign in with Apple for this email")
     user_id = f"user_{uuid.uuid4().hex[:12]}"
     pw_hash = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode()
     try:
@@ -340,7 +438,10 @@ async def apple_login(body: AppleBody):
     if not user and token_email and verified:  # link to an existing email account
         user = await db.users.find_one({"email": norm_email(token_email)}, {"_id": 0})
         if user:
-            await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"apple_sub": sub}})
+            upd: dict = {"$set": {"apple_sub": sub}}
+            if norm_email(token_email) in ADMIN_EMAILS:
+                upd["$unset"] = {"password_hash": ""}  # team accounts: Apple sign-in only
+            await db.users.update_one({"user_id": user["user_id"]}, upd)
     if not user:
         email = norm_email(token_email or body.email) if (token_email or body.email) else None
         if email and await db.users.find_one({"email": email}, {"_id": 1}):
@@ -1018,7 +1119,7 @@ async def startup():
     for p in PROMO_CODES:
         await db.promo_codes.update_one(
             {"code": p["code"]},
-            {"$set": {"days": p["days"], "max_uses": p["max_uses"], "active": True}, "$setOnInsert": {"uses": 0}},
+            {"$setOnInsert": {"days": p["days"], "max_uses": p["max_uses"], "active": True, "uses": 0}},  # dashboard edits win
             upsert=True,
         )
 

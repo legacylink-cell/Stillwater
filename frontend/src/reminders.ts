@@ -186,13 +186,14 @@ export async function scheduleReminders(p: ReminderPrefs, ctx: ReminderContext =
   const unique = [...new Map(pool.map((m) => [m.body, m])).values()];
   const salt = hash(ctx.name ?? "") ^ hash((ctx.reasons ?? []).join());
   const ordered = unique.sort((x, y) => (hash(x.body) ^ salt) - (hash(y.body) ^ salt));
-  const today = Math.floor(Date.now() / 86400000);
+  // Local calendar day number, so the rotation follows the person's own days (not UTC).
+  const dayNo = (d: Date) => Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86400000 - d.getTimezoneOffset() / 1440);
   const now = Date.now();
   for (let day = 0; day < 7; day++) {
     if (p.daily) {
       const when = at(day, p.dailyTime);
       if (when.getTime() > now) {
-        const m = ordered[(today + day) % ordered.length];
+        const m = ordered[dayNo(when) % ordered.length];
         await Notifications.scheduleNotificationAsync({
           content: { title: m.title ?? "Stillwater", body: m.body, data: { url: m.url ?? "/" } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when },
@@ -203,7 +204,7 @@ export async function scheduleReminders(p: ReminderPrefs, ctx: ReminderContext =
       const when = at(day, p.checkinTime);
       if (when.getTime() > now)
         await Notifications.scheduleNotificationAsync({
-          content: { title: "Stillwater check-in", body: pick(CHECKIN, today + day), data: { url: "/checkin" } },
+          content: { title: "Stillwater check-in", body: pick(CHECKIN, dayNo(when)), data: { url: "/checkin" } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when },
         });
     }

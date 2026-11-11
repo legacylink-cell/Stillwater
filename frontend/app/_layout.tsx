@@ -96,6 +96,7 @@ function RootNav() {
         <Stack.Screen name="profile" />
         <Stack.Screen name="paywall" options={{ presentation: "modal" }} />
         <Stack.Screen name="redeem" options={{ presentation: "modal" }} />
+        <Stack.Screen name="admin-promo" />
         <Stack.Screen name="premium-welcome" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         <Stack.Screen name="kids-breathing" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         <Stack.Screen name="voices" />

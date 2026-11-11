@@ -1,0 +1,43 @@
+{
+  "summary": "Retested the iteration 26 fixes. Backend: 21/21 pytest passed (new test_admin_security_iter27.py plus the existing test_promo_codes.py). SECURITY FIX VERIFIED: a password-registered account whose email is in ADMIN_EMAILS gets is_admin=false and 403 on GET/POST/PATCH/revoke. Registering the owner relay email with a password also gives is_admin=false and 403. An Apple doc (apple_sub plus a listed email) gets is_admin=true and full access. ADMIN_EMAILS is now additive. POST /admin/promo returns 422 for '/', '?', '#', '.', '%', '@', tab and non-ASCII. Letters, digits, '_', '-' and spaces are accepted (spaces stripped, uppercased). Regression passed: create, duplicate 409, redeem, re-redeem 409, uses counted, pause makes redeem return 404, revoke sets revoked/inactive. UI (375x667): the input strips bad characters ('te$t ui/27#.x' becomes 'TETUI27X'). The duplicate error appears and clears on the next edit. 'Go back' on the denied screen opened directly goes to '/'. The header back button opened directly goes to /profile. A paused card dims only the header row (opacity 0.55); the people row and Remove stay at 1.0. The person row shows the name, the email (on its own line, truncated) and 'Redeemed Nov 11, 2026' on separate lines. The full create, pause, expand, Remove ('0 active' / 'Removed') and un-pause flow works. The /redeem user flow works (bad code shows an error; a valid code shows success with the correct date, 90 days, then /premium-welcome). Reminder dayNo node sim: in 10 timezones (including Kiritimati UTC+14, Pago Pago UTC-11, Lord Howe half-hour DST and March DST changes), opening the app every 4h for 40 days never changed a day's message, and consecutive days never repeated. Found 1 remaining security gap (Apple linking by email onto a password account) and 1 low UI bug (/redeem close on deep link).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/apple (server.py:435-438) + /auth/login", "issue": "Remaining admin escalation path (MEDIUM). If someone registers the owner relay email (6zj69hgnjs@privaterelay.appleid.com, which is in the source) with a password BEFORE the owner's Apple account exists in prod, the owner's first Apple sign-in (email_verified=true) links apple_sub onto that password account. The squatter then logs in with their password and is admin. Reproduced by setting apple_sub on a password account in Mongo (simulating the link): /auth/login returned is_admin=true and /admin/promo returned 200. Fix options: when linking Apple to an existing account, $unset password_hash (or refuse to link if auth_provider=='password' and the email is in ADMIN_EMAILS), or block /auth/register for ADMIN_EMAILS addresses. Safe already if the owner's Apple account exists in the prod DB."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "redeem close button", "issue": "/redeem opened directly (e.g. a shared link or reload): the X calls router.back() with no history. It logs the GO_BACK warning and does nothing. Use router.canGoBack() ? back() : replace('/'). Reference: /app/frontend/app/redeem.tsx:47", "testID": "redeem-close-button", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "admin-promo", "issues": [
+        "Remove button (styles.revoke) is 36px tall, below the 44pt touch target. Add hitSlop or set height 44.",
+        "On web, the Switch ON thumb is still the react-native-web default teal (#009688) because RN-web uses activeThumbColor for the on state. thumbColor only covers the off state. Web only; native is fine.",
+        "The paused Switch track (surfaceTertiary) on the surfaceSecondary card has very low contrast, so the off state is hard to see.",
+        "The 'Go back' button on the denied screen still has no testID."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_admin_security_iter27.py", "/app/backend/tests/test_promo_codes.py", "/app/test_reports/pytest/pytest_results_iter27.xml", "/tmp/remsim2.js"],
+  "action_items": [
+    "MEDIUM security: in /auth/apple, when linking to an existing email account, unset password_hash (or skip linking for password accounts with admin emails), or block password registration for ADMIN_EMAILS addresses.",
+    "LOW: redeem.tsx:47 should fall back to router.replace('/') when !router.canGoBack().",
+    "Polish: make the Remove button 44pt (or add hitSlop), set activeThumbColor for web, and add a testID to the denied 'Go back' button."
+  ],
+  "critical_code_review_comments": [
+    "is_admin_doc now requires apple_sub plus a listed email, and to_user strips any stored is_admin. Correct.",
+    "PromoCreate pattern ^[A-Za-z0-9_\\- ]+$ is fine. PATCH now uses encodeURIComponent.",
+    "reminders.ts dayNo: Math.round(localMidnight/86400000 - tzOffset/1440) gives integer local day numbers, and Math.round absorbs DST. Verified in the sim.",
+    "server.py is still about 1120 lines. Consider moving the admin/promo routes into a module."
+  ],
+  "updated_files": ["/app/backend/tests/test_admin_security_iter27.py (new)"],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "100% of retested fixes; 1 low bug on /redeem close"},
+  "seed_data_creation": "Temporarily added ADMIN_EMAILS to backend/.env and a Mongo user user_testadmin27 (apple_sub) with session test_admin_token_27. Both have been removed: .env restored from backup, backend restarted, and the token now returns 401. TEST users were deleted via delete-account. Test codes TESTUI27, TESTRCEE9D and TEST_A-B16DA were deleted by exact code. Seeded codes are at uses=0 and active=true, there are 0 redemptions, and user_test0001 is untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin test: add ADMIN_EMAILS=\"test_admin@example.com,test_pwadmin@example.com\" to backend/.env, insert a user doc with apple_sub plus email test_admin@example.com and a user_sessions row (token test_admin_token_27), restart, then run EXPO_PUBLIC_BACKEND_URL=... pytest tests/test_admin_security_iter27.py. In Playwright, dialog handlers must be async and await d.accept(), otherwise window.confirm hangs.",
+  "rca_of_issue": "Remaining escalation: /auth/apple links by verified email to any existing account, including password accounts, without removing the password, so a pre-registered squatter account inherits apple_sub and becomes admin."
+}

@@ -39,7 +39,10 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   return res.json();
 }
 
-export type User = { user_id: string; email?: string | null; name: string; picture?: string | null; apple_linked?: boolean; has_about?: boolean; promo_premium_until?: string | null };
+export type User = { user_id: string; email?: string | null; name: string; picture?: string | null; apple_linked?: boolean; has_about?: boolean; promo_premium_until?: string | null; is_admin?: boolean };
+
+export type PromoRedemption = { user_id: string; name: string; email?: string | null; redeemed_at: string; revoked: boolean; active: boolean };
+export type PromoCode = { code: string; days: number; max_uses: number; uses: number; active: boolean; redemptions: PromoRedemption[] };
 
 export type AboutMe = {
   reasons: ("stress" | "sleep" | "parenting" | "focus" | "connection" | "grief")[];

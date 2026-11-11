@@ -171,6 +171,9 @@ export default function Session() {
   });
   const isFav = favorite.isPending ? !!favorite.variables : !!script.data?.favorite;
 
+  const sceneRef = useRef<number>(0);
+  sceneRef.current = kids ? kidsScene(params.mood) : ambientScene(ambient);
+
   const loadVoice = useCallback(async () => {
     if (!params.scriptId) return;
     const req = ++voiceReq.current;
@@ -179,8 +182,8 @@ export default function Session() {
       const { url } = await api<{ url: string }>(`/meditations/${params.scriptId}/audio?voice=${prefs.voice}`, { method: "POST" });
       if (req !== voiceReq.current) return;
       await prepareNarration(`${process.env.EXPO_PUBLIC_BACKEND_URL}${url}`);
-      // Lock-screen controls keep narration playing with the screen off (required for long playback on Android).
-      await showOnLockScreen(getNarrator(), titleRef.current);
+      // Lock-screen controls (with this meditation's nature scene) keep narration playing with the screen off.
+      await showOnLockScreen(getNarrator(), titleRef.current, sceneRef.current);
       setVoice("ready");
     } catch (e) {
       console.warn("[narration] failed to prepare voice", e);

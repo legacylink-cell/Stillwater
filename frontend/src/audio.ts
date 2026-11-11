@@ -77,25 +77,27 @@ const TONES: Record<WaveId, number> = {
 // Artwork shown on the iPhone lock screen / Control Center while audio plays.
 // Prefer the bundled copy (a local file, no network); fall back to the server copy.
 export const LOCK_SCREEN_ARTWORK = `${process.env.EXPO_PUBLIC_BACKEND_URL}/api/artwork.png`;
-let artworkUri: string | null = null;
-async function lockArtwork() {
-  if (!artworkUri) {
+const artworkCache = new Map<number, string>();
+/** Local file for a bundled image (the meditation's nature scene, or the app icon as fallback). */
+async function lockArtwork(scene?: number) {
+  const mod = scene ?? require("../assets/images/lock-artwork.png");
+  if (!artworkCache.has(mod)) {
     try {
-      const a = Asset.fromModule(require("../assets/images/lock-artwork.png"));
+      const a = Asset.fromModule(mod);
       await a.downloadAsync();
-      artworkUri = a.localUri ?? null;
+      if (a.localUri) artworkCache.set(mod, a.localUri);
     } catch {}
   }
-  return artworkUri ?? LOCK_SCREEN_ARTWORK;
+  return artworkCache.get(mod) ?? LOCK_SCREEN_ARTWORK;
 }
 
 let lockPlayer: AudioPlayer | null = null;
 let lockMeta: { title: string; artist: string; artworkUrl: string } | null = null;
 
 /** Puts a player on the lock screen with Stillwater artwork. */
-export async function showOnLockScreen(p: AudioPlayer | null, title: string) {
+export async function showOnLockScreen(p: AudioPlayer | null, title: string, scene?: number) {
   if (!p) return;
-  const meta = { title, artist: "Stillwater", artworkUrl: await lockArtwork() };
+  const meta = { title, artist: "Stillwater", artworkUrl: await lockArtwork(scene) };
   lockPlayer = p;
   lockMeta = meta;
   try {
@@ -137,7 +139,7 @@ export function setToneLevel(level: number) {
   if (tonePlayer) tonePlayer.volume = level;
 }
 
-export async function setTone(kind: WaveId | "off", play: boolean, lockScreenTitle?: string) {
+export async function setTone(kind: WaveId | "off", play: boolean, lockScreenTitle?: string, scene?: number) {
   stopTone();
   toneKind = kind;
   if (kind === "off") return;
@@ -146,7 +148,7 @@ export async function setTone(kind: WaveId | "off", play: boolean, lockScreenTit
   tonePlayer = createAudioPlayer(TONES[kind]);
   tonePlayer.loop = true;
   tonePlayer.volume = toneLevel;
-  if (lockScreenTitle) await showOnLockScreen(tonePlayer, lockScreenTitle);
+  if (lockScreenTitle) await showOnLockScreen(tonePlayer, lockScreenTitle, scene);
   if (play) {
     tonePlayer?.play();
     refreshLockScreen();

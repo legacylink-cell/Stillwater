@@ -170,6 +170,11 @@ export default function Profile() {
             <Text style={styles.manageText}>{promoActive ? "Add another promo code" : "Redeem a promo code"}</Text>
           </Press>
         ) : null}
+        {user?.is_admin ? (
+          <Press testID="profile-admin-promo-row" style={styles.manageLink} onPress={() => router.push("/admin-promo")}>
+            <Text style={styles.manageText}>Promo code dashboard</Text>
+          </Press>
+        ) : null}
         {isSubscribed && usage.data ? (
           <View style={styles.meter} testID="profile-usage-meter">
             <View style={styles.meterTop}>
