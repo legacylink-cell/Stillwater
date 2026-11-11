@@ -27,7 +27,8 @@ import {
   setAmbient,
   stopAmbient,
   stopNarration,
-  LOCK_SCREEN_ARTWORK,
+  refreshLockScreen,
+  showOnLockScreen,
   stopSoundsSession,
   pauseTone,
   playTone,
@@ -178,10 +179,8 @@ export default function Session() {
       const { url } = await api<{ url: string }>(`/meditations/${params.scriptId}/audio?voice=${prefs.voice}`, { method: "POST" });
       if (req !== voiceReq.current) return;
       await prepareNarration(`${process.env.EXPO_PUBLIC_BACKEND_URL}${url}`);
-      try {
-        // Lock-screen controls keep narration playing with the screen off (required for long playback on Android).
-        getNarrator()?.setActiveForLockScreen(true, { title: titleRef.current, artist: "Stillwater", artworkUrl: LOCK_SCREEN_ARTWORK });
-      } catch {}
+      // Lock-screen controls keep narration playing with the screen off (required for long playback on Android).
+      await showOnLockScreen(getNarrator(), titleRef.current);
       setVoice("ready");
     } catch (e) {
       console.warn("[narration] failed to prepare voice", e);
@@ -346,7 +345,10 @@ export default function Session() {
     if (!running) {
       anchor.current = { at: Date.now(), base: spent };
       if (Platform.OS !== "web" && spent === 0) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      if (voice === "ready") getNarrator()?.play();
+      if (voice === "ready") {
+        getNarrator()?.play();
+        refreshLockScreen();
+      }
       playAmbient();
       playTone();
     } else {

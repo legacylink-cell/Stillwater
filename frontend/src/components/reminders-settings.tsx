@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Switch, Text, View } from "react-native";
 
 import { api, type AboutMe } from "@/src/api";
+import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
 import {
   CHECKIN_TIMES,
@@ -28,6 +29,7 @@ export function Reminders() {
   const styles = useStyles();
   const { colors } = useTheme();
   const about = useQuery({ queryKey: ["about"], queryFn: () => api<AboutMe>("/me/about") });
+  const { user } = useAuth();
   const [p, setP] = useState<ReminderPrefs>(DEFAULT_REMINDERS);
   const [blocked, setBlocked] = useState(false);
   const [denied, setDenied] = useState(false);
@@ -46,7 +48,7 @@ export function Reminders() {
       if (res !== "granted") return;
     }
     setP(next);
-    saveReminders(next, about.data?.reasons ?? []);
+    saveReminders(next, { ...(about.data ?? {}), name: user?.name });
   };
 
   const Times = ({ times, value, onPick, id }: { times: string[]; value: string; onPick: (t: string) => void; id: string }) => (

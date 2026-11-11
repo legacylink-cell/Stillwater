@@ -8,6 +8,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, type AboutMe } from "@/src/api";
+import { useAuth } from "@/src/auth";
 import { Press } from "@/src/components/press";
 import { loadReminders, scheduleReminders } from "@/src/reminders";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -30,6 +31,7 @@ export default function AboutMeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
+  const { user } = useAuth();
   const current = useQuery({ queryKey: ["about"], queryFn: () => api<AboutMe>("/me/about") });
   const [a, setA] = useState<AboutMe>(EMPTY);
   const [step, setStep] = useState(0);
@@ -48,7 +50,7 @@ export default function AboutMeScreen() {
       const body = { ...a, kids, role: a.role?.trim() || null, weighs: a.weighs?.trim() || null, whole: a.whole?.trim() || null };
       await api("/me/about", { method: "PUT", body });
       qc.setQueryData(["about"], body);
-      loadReminders().then((r) => scheduleReminders(r, body.reasons)).catch(() => {});
+      loadReminders().then((r) => scheduleReminders(r, { ...body, name: user?.name })).catch(() => {});
       router.back();
     } catch (e: any) {
       setError(e?.message ?? "Couldn't save. Please try again.");

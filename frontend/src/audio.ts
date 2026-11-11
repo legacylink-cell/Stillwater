@@ -1,4 +1,5 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
+import { Asset } from "expo-asset";
 
 import type { WaveId } from "./brainwaves";
 
@@ -74,7 +75,45 @@ const TONES: Record<WaveId, number> = {
 };
 
 // Artwork shown on the iPhone lock screen / Control Center while audio plays.
+// Prefer the bundled copy (a local file, no network); fall back to the server copy.
 export const LOCK_SCREEN_ARTWORK = `${process.env.EXPO_PUBLIC_BACKEND_URL}/api/artwork.png`;
+let artworkUri: string | null = null;
+async function lockArtwork() {
+  if (!artworkUri) {
+    try {
+      const a = Asset.fromModule(require("../assets/images/lock-artwork.png"));
+      await a.downloadAsync();
+      artworkUri = a.localUri ?? null;
+    } catch {}
+  }
+  return artworkUri ?? LOCK_SCREEN_ARTWORK;
+}
+
+let lockPlayer: AudioPlayer | null = null;
+let lockMeta: { title: string; artist: string; artworkUrl: string } | null = null;
+
+/** Puts a player on the lock screen with Stillwater artwork. */
+export async function showOnLockScreen(p: AudioPlayer | null, title: string) {
+  if (!p) return;
+  const meta = { title, artist: "Stillwater", artworkUrl: await lockArtwork() };
+  lockPlayer = p;
+  lockMeta = meta;
+  try {
+    p.setActiveForLockScreen(true, meta);
+  } catch {}
+}
+
+/** Re-sends the metadata once audio is actually playing; iOS can drop artwork set while the track was still loading. */
+export function refreshLockScreen() {
+  const p = lockPlayer;
+  const meta = lockMeta;
+  if (!p || !meta) return;
+  setTimeout(() => {
+    try {
+      if (lockPlayer === p) p.updateLockScreenMetadata(meta);
+    } catch {}
+  }, 1200);
+}
 
 let tonePlayer: AudioPlayer | null = null;
 let toneKind: WaveId | "off" = "off";
@@ -107,12 +146,11 @@ export async function setTone(kind: WaveId | "off", play: boolean, lockScreenTit
   tonePlayer = createAudioPlayer(TONES[kind]);
   tonePlayer.loop = true;
   tonePlayer.volume = toneLevel;
-  if (lockScreenTitle) {
-    try {
-      tonePlayer.setActiveForLockScreen(true, { title: lockScreenTitle, artist: "Stillwater", artworkUrl: LOCK_SCREEN_ARTWORK });
-    } catch {}
+  if (lockScreenTitle) await showOnLockScreen(tonePlayer, lockScreenTitle);
+  if (play) {
+    tonePlayer?.play();
+    refreshLockScreen();
   }
-  if (play) tonePlayer.play();
 }
 
 export function playTone() {

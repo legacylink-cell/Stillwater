@@ -16,7 +16,7 @@ SND = "/app/frontend/assets/sounds"
 W, H, FPS = 886, 1920, 30
 VIDEOS = [  # name, clip folders, ambient bed
     ("1_personal_meditation", ["1a_meditation", "1b_meditation"], "ocean.mp3"),
-    ("2_breathe", ["2_breathe"], "rain.mp3"),
+    ("2_sounds_sleep", ["4_sounds"], "pads.mp3"),
     ("3_kids_calm_now", ["3_kids_calm"], "lullaby.mp3"),
 ]
 

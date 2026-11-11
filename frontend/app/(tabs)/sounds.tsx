@@ -17,6 +17,7 @@ import { Press } from "@/src/components/press";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";
 import { useScrollTopOnFocus } from "@/src/use-scroll-top";
+import { storage } from "@/src/utils/storage";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const PREVIEW_SEC = 60;
@@ -53,6 +54,7 @@ export default function Brainwaves() {
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pastHero, setPastHero] = useState(false);
   const startedAt = useRef(0);
   const pulse = useSharedValue(1);
 
@@ -140,6 +142,7 @@ export default function Brainwaves() {
   const start = async () => {
     setNotice(null);
     setElapsed(0);
+    storage.setItem("last_wave", wave.id);
     startedAt.current = Date.now();
     setToneLevel(BASE_TONE);
     await setTone(wave.id, true, `${wave.name} · ${wave.state}`);
@@ -202,46 +205,39 @@ export default function Brainwaves() {
 
   return (
     <View style={styles.root} testID="brainwaves-screen">
-      <View style={[styles.hero, { paddingTop: insets.top + spacing.sm, height: screenH < 760 ? 220 : 280 }]}>
-        <Image source={wave.scene} style={StyleSheet.absoluteFill} contentFit="cover" transition={600} />
-        <LinearGradient colors={["rgba(20,20,18,0.35)", "rgba(20,20,18,0.15)", colors.surface]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
-        <View style={styles.heroTop}>
-          <Text style={styles.tabTitle}>Sounds</Text>
-          <View style={styles.phones}>
-            <Feather name="headphones" size={14} color={colors.onSurfaceInverse} />
-            <Text style={styles.phonesText}>Best with headphones</Text>
-          </View>
-        </View>
-        <View style={styles.heroBody}>
-          <View style={styles.orbWrap}>
-            <Animated.View style={[styles.orb, orb]} />
-            <View style={styles.orbCore}>
-              <Text style={styles.orbHz}>{wave.hz}</Text>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => setPastHero(e.nativeEvent.contentOffset.y > 160)}
+      >
+        <View style={[styles.hero, { paddingTop: insets.top + spacing.sm, height: (screenH < 760 ? 220 : 280) + insets.top }]}>
+          <Image source={wave.scene} style={StyleSheet.absoluteFill} contentFit="cover" transition={600} />
+          <LinearGradient colors={["rgba(20,20,18,0.35)", "rgba(20,20,18,0.15)", colors.surface]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+          <View style={styles.heroTop}>
+            <Text style={styles.tabTitle}>Sounds</Text>
+            <View style={styles.phones}>
+              <Feather name="headphones" size={14} color={colors.onSurfaceInverse} />
+              <Text style={styles.phonesText}>Best with headphones</Text>
             </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.eyebrow}>BRAINWAVES</Text>
-            <Text style={styles.heroTitle} testID="brainwaves-current">{wave.name === wave.hz ? wave.state : `${wave.name} · ${wave.state}`}</Text>
-            <Text style={styles.heroSub}>
-              {playing ? (Number.isFinite(limit) ? `${fmt(left)} left` : `${fmt(elapsed)} · until you stop`) : wave.tagline}
-            </Text>
+          <View style={styles.heroBody}>
+            <View style={styles.orbWrap}>
+              <Animated.View style={[styles.orb, orb]} />
+              <View style={styles.orbCore}>
+                <Text style={styles.orbHz}>{wave.hz}</Text>
+              </View>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.eyebrow}>BRAINWAVES</Text>
+              <Text style={styles.heroTitle} testID="brainwaves-current">{wave.name === wave.hz ? wave.state : `${wave.name} · ${wave.state}`}</Text>
+              <Text style={styles.heroSub}>{wave.tagline}</Text>
+            </View>
           </View>
         </View>
-      </View>
 
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-        <Text style={styles.lead}>
-          Each sound gently guides your brain toward a rhythm: deep sleep, calm, or clear focus. Pick one, add sleep music if you like, and let it play.
-        </Text>
-        <Text style={styles.section}>Backed by research</Text>
-        {research.map(renderWave)}
-        <Text style={styles.section}>Traditional healing tones</Text>
-        <Text style={styles.sectionSub}>Loved in sound healing; less scientific evidence.</Text>
-        {traditional.map(renderWave)}
-        <Text style={styles.disclaimer} testID="brainwaves-disclaimer">{BRAINWAVE_DISCLAIMER}</Text>
-      </ScrollView>
-
-      <View style={[styles.panel, { paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.md }]}>
+        <Text style={[styles.mixLabel, styles.padX]}>Sleep music underneath</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {BEDS.map((b) => {
             const active = b.id === bed;
@@ -254,25 +250,51 @@ export default function Brainwaves() {
           })}
         </ScrollView>
         {isSubscribed ? (
-          <View style={styles.timerRow}>
-            <Feather name="clock" size={14} color={colors.muted} />
-            {TIMERS.map((m) => {
-              const active = m === timer;
-              return (
-                <Press key={m} testID={`bw-timer-${m}`} disabled={playing} style={[styles.tChip, active && styles.tChipActive, playing && !active && { opacity: 0.4 }]} onPress={() => setTimer(m)}>
-                  <Text style={[styles.tText, active && { color: colors.onBrandPrimary }]}>{m ? `${m} min` : "∞"}</Text>
-                </Press>
-              );
-            })}
-          </View>
+          <>
+            <Text style={[styles.mixLabel, styles.padX]}>Timer</Text>
+            <View style={styles.timerRow}>
+              {TIMERS.map((m) => {
+                const active = m === timer;
+                return (
+                  <Press key={m} testID={`bw-timer-${m}`} disabled={playing} style={[styles.tChip, active && styles.tChipActive, playing && !active && { opacity: 0.4 }]} onPress={() => setTimer(m)}>
+                    <Text style={[styles.tText, active && { color: colors.onBrandPrimary }]}>{m ? `${m} min` : "Until I stop"}</Text>
+                  </Press>
+                );
+              })}
+            </View>
+          </>
         ) : null}
+
+        <View style={styles.list}>
+          <Text style={styles.lead}>
+            Each sound gently guides your brain toward a rhythm: deep sleep, calm, or clear focus. Pick one, add sleep music if you like, and press Play.
+          </Text>
+          <Text style={styles.section}>Backed by research</Text>
+          {research.map(renderWave)}
+          <Text style={styles.section}>Traditional healing tones</Text>
+          <Text style={styles.sectionSub}>Loved in sound healing; less scientific evidence.</Text>
+          {traditional.map(renderWave)}
+          <Text style={styles.disclaimer} testID="brainwaves-disclaimer">{BRAINWAVE_DISCLAIMER}</Text>
+        </View>
+      </ScrollView>
+
+      {pastHero ? <View pointerEvents="none" style={[styles.statusCover, { height: insets.top }]} /> : null}
+
+      <View style={[styles.panel, { paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.md }]} testID="brainwaves-player">
         {notice ? <Text style={styles.notice} testID="brainwaves-notice">{notice}</Text> : null}
         <View style={styles.actions}>
           <Press testID={playing ? "brainwaves-stop" : "brainwaves-play"} style={[styles.play, playing && styles.playGhost]} onPress={playing ? () => stop("user") : start}>
             <Feather name={playing ? "square" : "play"} size={18} color={playing ? colors.onSurface : colors.onBrandPrimary} />
-            <Text style={[styles.playText, playing && { color: colors.onSurface }]}>
-              {playing ? "Stop" : isSubscribed ? "Play" : "Play 60-sec preview"}
-            </Text>
+            <View style={{ alignItems: "center" }}>
+              <Text style={[styles.playText, playing && { color: colors.onSurface }]}>
+                {playing ? "Stop" : isSubscribed ? `Play ${wave.name}` : "Play 60-sec preview"}
+              </Text>
+              <Text style={[styles.playSub, playing && { color: colors.onSurfaceSecondary }]} testID="brainwaves-status">
+                {playing
+                  ? `${wave.name} · ${Number.isFinite(limit) ? `${fmt(left)} left` : `${fmt(elapsed)}`}`
+                  : `${BEDS.find((b) => b.id === bed)?.label}${isSubscribed ? ` · ${timer ? `${timer} min` : "until I stop"}` : ""}`}
+              </Text>
+            </View>
           </Press>
           {!isSubscribed ? (
             <Press testID="brainwaves-unlock" style={styles.unlock} onPress={() => (guest ? exitGuest() : router.push("/paywall"))}>
@@ -301,8 +323,13 @@ const useStyles = makeStyles((c) => ({
   eyebrow: { fontSize: 11, letterSpacing: 1.6, fontWeight: "700", color: c.onSurfaceSecondary },
   heroTitle: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: c.onSurface },
   heroSub: { fontSize: 14, color: c.onSurfaceSecondary, marginTop: 2, fontVariant: ["tabular-nums"] },
-  list: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
-  lead: { fontSize: 15, lineHeight: 22, color: c.onSurfaceSecondary, marginTop: spacing.sm },
+  scroll: { paddingBottom: spacing.xl },
+  statusCover: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: c.surface },
+  padX: { paddingHorizontal: spacing.xl },
+  mixLabel: { fontSize: 13, fontWeight: "700", color: c.onSurfaceSecondary, marginTop: spacing.md, marginBottom: spacing.sm },
+  playSub: { color: c.onBrandPrimary, fontSize: 12, opacity: 0.85 },
+  list: { paddingHorizontal: spacing.xl },
+  lead: { fontSize: 15, lineHeight: 22, color: c.onSurfaceSecondary, marginTop: spacing.xl },
   section: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface, marginTop: spacing.xl, marginBottom: spacing.sm },
   sectionSub: { fontSize: 13, color: c.muted, marginTop: -spacing.xs, marginBottom: spacing.sm },
   card: { backgroundColor: c.surfaceSecondary, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, marginBottom: spacing.md, overflow: "hidden" },
@@ -327,7 +354,7 @@ const useStyles = makeStyles((c) => ({
   chip: { flexShrink: 0, height: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary },
   chipActive: { backgroundColor: c.surfaceInverse, borderColor: c.surfaceInverse },
   chipText: { fontSize: 13, fontWeight: "600", color: c.onSurfaceSecondary },
-  timerRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xl },
+  timerRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xl, flexWrap: "wrap" },
   tChip: { height: 44, minWidth: 56, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
   tChipActive: { backgroundColor: c.brandPrimary },
   tText: { fontSize: 13, fontWeight: "600", color: c.onSurfaceSecondary },

@@ -1,0 +1,44 @@
+{
+  "summary": "Tested the backend and frontend at 375x667 on the public URL. Backend promo: 6/6 pytest passed. Covered: 401 without auth, 404 for an invalid code, 422 for a code that is too short, case and spaces ignored, premium_until = now+30d, 409 when the same user redeems the same code again, /auth/me promo_premium_until, stacking (a 90-day code adds onto the existing end date), and generation treating a promo user as Premium (free_try false, free_tries_used stays 0). Frontend: all requested flows passed with no page errors. Sounds tab: the hero, bed chips and timer chips scroll away while the player bar stays fixed at y=522. Status shows the bed (free) or the bed plus timer (premium), and a countdown while playing. Play and Stop work. Generate: after typing a note the submit button is still visible and tappable. Without a mood it shows generate-mood-hint and does not generate. With a mood it streams and ends with Begin session. Promo UI: paywall link leads to /redeem, an invalid code shows the error, 'stillwater 30' succeeds, then premium-welcome. Sounds then shows 'Play Delta' and the timer chips, and Unlock is hidden. Profile shows 'Promo Premium until December 11, 2026' and 'Add another promo code'. A duplicate redeem shows a 409 message. The session screen still plays and pauses. A simulation found a real bug in how reminders rotate: users who open the app every day get the same daily notification each day. Lock-screen artwork is native only; there were no web errors and the bundled asset and /api/artwork.png both serve. Deprecated packages detected: none.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/delete-account", "issue": "Does not delete the user's promo_redemptions, so orphan rows remain and uses are never given back. The per-user limit also means one person can redeem every code again from each new account. That is acceptable for friend codes, but worth knowing."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Redeem success 'Start exploring' button", "issue": "Inside styles.success (alignItems:center), styles.primary has no width or horizontal padding. The pill shrinks to the text width and the label touches or overflows the rounded edges. Fix: add alignSelf:'stretch' (or paddingHorizontal: spacing.xl) to the success button. Reference: /app/frontend/app/redeem.tsx:59,117,119", "testID": "redeem-welcome-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Daily reminders variety (requirement 5)", "issue": "With the real pools from reminders.ts (/app/tests/real_pool.js), a user who opens the app every day before their reminder gets the SAME message all 14 days (1 unique of 14 for no About-me and for 'stress'; 3 of 14 for sleep+parenting+kids). Root cause in /app/frontend/src/reminders.ts:186-201: (1) all 7 scheduled messages are marked as 'used' when they are scheduled, but they are cancelled and rescheduled on every app open, so the pool runs out after one open; (2) fresh.length<7 then resets 'used' and goes back to the full pool; (3) sorting by (hash ^ seed) with consecutive day numbers only flips low bits, so the order is almost the same every day and ordered[0] keeps winning. The variation only works for users who don't open the app for a week.", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "Sounds (scrolled)", "issues": ["Now that the whole page scrolls, the wave cards scroll under the status bar or notch on native, because there is no top safe-area cover once the hero has scrolled away. Consider a small status-bar background (an absolute view the height of insets.top) or a sticky header."]},
+      {"screen": "Redeem / Generate", "issues": ["The redeem-error text (c.error, soft pink) and the generate-mood-hint (light sage) on the cream background look below 4.5:1 contrast for 13-14px text."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_promo_codes.py", "/app/test_reports/pytest/pytest_promo.xml", "/app/tests/sim_reminders.js", "/app/tests/real_pool.js"],
+  "action_items": [
+    "HIGH: Fix reminder rotation in src/reminders.ts so a message is picked per calendar day, whenever the app is opened. For example: build the deduped pool once, sort it by hash(body ^ userSeed) so the order is stable, then use message = ordered[(dayIndex(date)) % ordered.length], where dayIndex = floor(date/86400000). Or only mark as 'used' the messages whose trigger time has already passed. Then rerun node /app/tests/real_pool.js (adapt run()) and expect close to 14 unique messages out of 14 for larger pools.",
+    "Also in reminders.ts: duplicate reason entries (pushed twice 'for weight') are collapsed by the Map dedupe, so the weighting does nothing. For pools with an odd length and style spiritual/practical, the same body appears both with and without the tail, which counts as two 'different' messages.",
+    "MEDIUM: redeem.tsx success button: add alignSelf:'stretch' (or horizontal padding) so 'Start exploring' isn't clipped.",
+    "LOW: Delete promo_redemptions for the user in delete-account (optionally decrement uses).",
+    "LOW: Add a status-bar cover on the Sounds tab for native now that the hero scrolls away."
+  ],
+  "critical_code_review_comments": [
+    "server.py promo: the atomic $lt max_uses reservation is good. A unique index on (code,user_id) protects against a double-tap race, but if insert_one hits a DuplicateKeyError after the $inc, it becomes a 500 and the use isn't released. This is rare, but the insert could be wrapped in try/except so it returns 409 and decrements.",
+    "revenuecat.tsx:187 promoActive is only checked at render; an expiring promo won't flip until the next re-render or refresh. That's acceptable.",
+    "generate.tsx: the multiline note uses submitBehavior='blurAndSubmit', so the return key closes the keyboard instead of adding a newline. That's fine for a short note.",
+    "audio.ts lock artwork: the bundled asset localUri (file://) is passed to expo-audio 58.0.10. MediaController loads it with URLSession.dataTask, which supports file URLs, with /api/artwork.png as a fallback. It can only be checked on a native build.",
+    "No deprecated packages (expo-av, expo-barcode-scanner and expo-background-fetch are absent)."
+  ],
+  "updated_files": ["/app/backend/tests/test_promo_codes.py (new)", "/app/tests/sim_reminders.js (new)", "/app/tests/real_pool.js (new)"],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% of requested flows (Sounds, Generate, Promo UI, Session regression); 1 UI bug, 1 reminder logic bug"},
+  "seed_data_creation": "Created TEST_promo_* users (pytest) and TEST_ui_promo_it25@example.com in the UI. All were deleted through /api/auth/delete-account. Their promo_redemptions were removed by user_id and promo_codes.uses was put back to 0 for all three codes. user_test0001 was not changed (promo_premium_until null, 0 free tries used).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Promo tests: run EXPO_PUBLIC_BACKEND_URL=<url> pytest backend/tests/test_promo_codes.py. Account deletion leaves orphan promo_redemptions, so clean them up and decrement promo_codes.uses (see mongosh snippet logic: find redemptions whose user_id no longer exists). Reminder rotation check: node /app/tests/real_pool.js (it extracts the pools from reminders.ts lines 63-175 with sed; update the line range if the file changes).",
+  "rca_of_issue": "Reminders repeat: scheduleReminders() runs on every app open (_layout.tsx:45). It cancels everything, takes up to 7 messages from 'fresh', and marks all 7 as used. On the next open fresh has fewer than 7 left, so it resets to the full pool. The sort (hash ^ daySeed) is almost unchanged from day to day, so ordered[0], the next notification, is the same message again."
+}

@@ -112,3 +112,11 @@
 - 3D emotional App Store screenshots: art via scripts/gen_store_art.py (Nano Banana) + scripts/store_3d.py → store_assets/screenshots-3d(.zip). First 3 (search results): Quiet mind, Sleep finally (brainwaves), Bedtime without the battle.
 - Lock-screen artwork: GET /api/artwork.png (backend/static/artwork.png, app icon) passed as artworkUrl to setActiveForLockScreen (narrator + Sounds tone). Native-only; needs redeploy + new build.
 - Landscape promo images (5244x2950, 3840x2560, 1920x1280): scripts/store_banner.py → store_assets/landscape(.zip). Release notes: store_assets/release_notes_1.0.1.md
+
+## Jun 2026 batch 3
+- Sounds tab: whole page scrolls (hero, sleep-music + timer rows, list); only the Play/Unlock bar stays fixed above tabs (shows wave + bed/timer status).
+- Write my meditation: footer rides above keyboard (KeyboardStickyView), Done key closes keyboard, Create always tappable; without a mood shows hint + scrolls up.
+- Lock-screen artwork: bundled assets/images/lock-artwork.png via expo-asset localUri (fallback /api/artwork.png) through showOnLockScreen(); refreshLockScreen() re-sends metadata after play.
+- Promo codes: PROMO_CODES list in server.py synced on startup (STILLWATER30 30d/500, FRIENDS90 90d/100, VIPYEAR 365d/20). POST /api/promo/redeem; user.promo_premium_until; has_premium() honours it; frontend isSubscribed includes promoActive. Redeem screen /redeem (paywall "Have a promo code?", Profile "Redeem a promo code").
+- Smart reminders: src/reminders.ts builds a per-user pool (About Me reasons weighted, time-of-day, kids names, style, first name, last Sounds wave), no repeats until pool used, deep links (/sounds?wave=…, /breathe, /calm-now, /generate?mood=…).
+- Store: scripts/store_pano.py → screenshots 1-3 one continuous panorama (search results); previews now 1_personal_meditation, 2_sounds_sleep, 3_kids_calm_now (store_assets/previews.zip).

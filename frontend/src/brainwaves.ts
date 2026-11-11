@@ -1,6 +1,5 @@
 // Brainwave sounds: what each frequency is, what it may help with, and how strong the evidence is.
 // Wording stays honest: these support relaxation and are not a medical treatment.
-import type { ImageSourcePropType } from "react-native";
 
 export type WaveId = "delta" | "theta" | "alpha" | "beta" | "gamma" | "hz396" | "hz432" | "hz528";
 export type Evidence = "Well studied" | "Emerging research" | "Traditional practice";
@@ -18,7 +17,7 @@ export type Wave = {
   group: "research" | "traditional";
   icon: "moon" | "cloud" | "sun" | "zap" | "aperture" | "heart" | "anchor" | "music";
   defaultBed: "off" | "pads" | "piano" | "rain" | "ocean";
-  scene: ImageSourcePropType;
+  scene: number;
 };
 
 export const WAVES: Wave[] = [

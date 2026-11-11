@@ -2,8 +2,8 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { ActivityIndicator, Keyboard, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView, KeyboardStickyView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -52,6 +52,8 @@ export default function Generate() {
   const [mood, setMood] = useState<string | null>(moods.includes(moodParam ?? "") ? moodParam! : null);
   const [minutes, setMinutes] = useState(5);
   const [note, setNote] = useState("");
+  const [moodHint, setMoodHint] = useState(false);
+  const formRef = useRef<KeyboardAwareScrollViewRef>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -156,7 +158,7 @@ export default function Generate() {
           {error ? <Text style={styles.err} testID="generate-error">{error}</Text> : null}
         </ScrollView>
       ) : (
-        <KeyboardAwareScrollView bottomOffset={96} contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView ref={formRef} bottomOffset={120} contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
           {premiumGate ? (
             <View style={[styles.pad, styles.notice]} testID="generate-premium-gate">
               <Feather name="feather" size={18} color={colors.brandPrimary} />
@@ -180,11 +182,14 @@ export default function Generate() {
             </View>
           ) : null}
           <Text style={[styles.label, styles.pad]}>{kids ? "How is your little one feeling?" : "How are you feeling?"}</Text>
+          {moodHint && !mood ? (
+            <Text style={[styles.hint, styles.pad]} testID="generate-mood-hint">Pick a feeling first, then tap Create.</Text>
+          ) : null}
           <View style={styles.moodGrid}>
             {moods.map((m) => {
               const active = m === mood;
               return (
-                <Press key={m} testID={`mood-${m.toLowerCase().replace(/\s+/g, "-")}`} style={[styles.chip, active && styles.chipActive]} onPress={() => setMood(m)}>
+                <Press key={m} testID={`mood-${m.toLowerCase().replace(/\s+/g, "-")}`} style={[styles.chip, active && styles.chipActive, moodHint && !mood && styles.chipHint]} onPress={() => setMood(m)}>
                   <Text style={[styles.chipText, active && { color: colors.onSurfaceInverse }]}>{m}</Text>
                 </Press>
               );
@@ -218,6 +223,8 @@ export default function Generate() {
               style={styles.input}
               multiline
               maxLength={300}
+              returnKeyType="done"
+              submitBehavior="blurAndSubmit"
             />
           </View>
           {isSubscribed ? (
@@ -230,6 +237,7 @@ export default function Generate() {
         </KeyboardAwareScrollView>
       )}
 
+      <KeyboardStickyView offset={{ opened: insets.bottom }}>
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
         {script ? (
           <View style={{ gap: spacing.sm }}>
@@ -254,9 +262,17 @@ export default function Generate() {
           <View style={{ gap: spacing.sm }}>
           <Press
             testID="generate-submit-button"
-            style={[styles.primary, (!mood || busy || !!limit) && { opacity: 0.45 }]}
-            disabled={!mood || busy || !!limit}
-            onPress={() => generate()}
+            style={[styles.primary, (busy || !!limit) && { opacity: 0.45 }]}
+            disabled={busy || !!limit}
+            onPress={() => {
+              Keyboard.dismiss();
+              if (!mood) {
+                setMoodHint(true);
+                formRef.current?.scrollTo({ y: 0, animated: true });
+                return;
+              }
+              generate();
+            }}
           >
             {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : (
               <>
@@ -273,6 +289,7 @@ export default function Generate() {
           </View>
         )}
       </View>
+      </KeyboardStickyView>
     </View>
   );
 }
@@ -311,6 +328,8 @@ const useStyles = makeStyles((c) => ({
     justifyContent: "center",
   },
   chipActive: { backgroundColor: c.surfaceInverse, borderColor: c.surfaceInverse },
+  chipHint: { borderColor: c.brandPrimary, borderWidth: 2 },
+  hint: { fontSize: 13, fontWeight: "700", color: c.onSurface, marginTop: -spacing.sm, marginBottom: spacing.sm },
   chipText: { fontSize: 14, fontWeight: "600", color: c.onSurfaceSecondary },
   input: {
     minHeight: 96,

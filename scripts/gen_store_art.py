@@ -24,6 +24,13 @@ WIDE = STYLE.replace("Tall vertical portrait composition (9:19)", "Wide landscap
     "Keep the left third calm and simple (soft sky, mist and still water) for a headline; main subject on the far right.",
 )
 PROMPTS = {
+    "panorama": "ONE single seamless wide panoramic painting (aspect 4:3), full bleed edge to edge, absolutely no panels, no borders, no frames, no dividing lines, no split screen. "
+                "Left third: a woman peacefully asleep on a glowing lily pad on a calm moonlit lake, fireflies. "
+                "Middle third: soft luminous sound waves rising from the water into a starry sky under a big glowing moon. "
+                "Right third: the lakeside cottage with a warm lit window, inside a parent and small child snuggled under a quilt, paper stars. "
+                "A single flowing ribbon of golden light connects all three parts. Cinematic soft 3D render, Pixar-meets-clay, "
+                "volumetric light, dreamy glow, tender and emotional, palette of sage, cream, soft gold and dusky blue. "
+                "Keep the top quarter calm sky for headlines and the centre of each third fairly open. No text, no phones, no UI.",
     "banner": f"A wide moonlit lake at night, a woman peacefully asleep floating on a glowing lily pad on the far right, "
               f"gentle luminous sound waves rippling across the water, fireflies, a soft crescent moon, distant misty hills. "
               f"Finally letting go. {WIDE}",

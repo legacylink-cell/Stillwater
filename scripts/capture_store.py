@@ -114,6 +114,8 @@ async def main():
 
         if mode in ("all", "shots"):
             # 7 Calm Now
+            await page.goto(BASE + "/")
+            await settle(page, "home-screen", 2500)
             await page.get_by_test_id("home-calm-now-button").click()
             await settle(page, "calm-now-screen", 1500)
             await page.get_by_test_id("calm-now-age-little").first.click()
@@ -135,6 +137,30 @@ async def main():
             await page.goto(BASE + "/voices")
             await settle(page, "voices-screen", 2500)
             await shot(page, "10_voices")
+
+        if mode in ("all", "clips", "clip_sounds"):
+            # Clip: Sounds — pick Delta, read how it helps, add soft pads, play
+            await page.goto(BASE + "/sounds?wave=alpha")
+            await settle(page, "brainwaves-screen", 3000)
+            await page.mouse.move(195, 500)
+            async with Recorder(page, "4_sounds"):
+                await page.wait_for_timeout(2000)
+                await page.get_by_test_id("bed-pads").click()
+                await page.wait_for_timeout(1500)
+                await page.mouse.wheel(0, 260)
+                await page.wait_for_timeout(1500)
+                await page.get_by_test_id("wave-delta").click()
+                await page.wait_for_timeout(1200)
+                await page.get_by_test_id("wave-info-delta").click()
+                await page.wait_for_timeout(4500)
+                await page.mouse.wheel(0, -400)
+                await page.wait_for_timeout(1200)
+                await page.get_by_test_id("brainwaves-play").click()
+                await page.wait_for_timeout(9000)
+            await page.get_by_test_id("brainwaves-stop").click()
+            if mode == "clip_sounds":
+                await b.close()
+                return
 
         if mode in ("all", "clips", "clip1"):
             # Clip 1: a personal meditation, read aloud, script scrolling

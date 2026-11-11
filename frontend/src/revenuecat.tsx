@@ -42,7 +42,7 @@ const LOGIN_TIMEOUT_MS = 5000;
 const withTimeout = <T,>(p: Promise<T>, ms: number) =>
   Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`timed out after ${ms}ms`)), ms))]);
 
-function useSubscriptionContext(userId: string | null) {
+function useSubscriptionContext(userId: string | null, promoUntil: string | null) {
   const queryClient = useQueryClient();
   const [boundUser, setBoundUser] = useState<string | null>(null);
   const [identityError, setIdentityError] = useState<string | null>(null);
@@ -183,7 +183,9 @@ function useSubscriptionContext(userId: string | null) {
   const info = latest ?? customerInfoQuery.data;
   const hasEntitlement = info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER] !== undefined;
   const previewUnlocked = previewUnlockAvailable && previewUnlock;
-  const isSubscribed = FREE_FOR_ALL || hasEntitlement || previewUnlocked;
+  // Free Premium from a promo code (granted by our server, independent of the App Store).
+  const promoActive = !!promoUntil && new Date(promoUntil).getTime() > Date.now();
+  const isSubscribed = FREE_FOR_ALL || hasEntitlement || promoActive || previewUnlocked;
   // True once Purchases.logIn(userId) has succeeded. (originalAppUserId stays the first anonymous id forever, so it can't be used.)
   const identityReady = !!userId && boundUser === userId;
 
@@ -193,12 +195,14 @@ function useSubscriptionContext(userId: string | null) {
     offeringsError: offeringsQuery.error,
     isSubscribed,
     hasEntitlement,
+    promoActive,
+    promoUntil,
     previewUnlocked,
     setPreviewUnlock,
     identityReady,
     identityError,
     // Still resolving whether the user is premium.
-    isLoading: !previewUnlocked && rcEnabled && !latest && customerInfoQuery.isLoading,
+    isLoading: !previewUnlocked && !promoActive && rcEnabled && !latest && customerInfoQuery.isLoading,
     offeringsLoading: offeringsQuery.isLoading,
     purchase: purchaseMutation.mutateAsync,
     restore: restoreMutation.mutateAsync,
@@ -212,7 +216,7 @@ const Context = createContext<SubscriptionContextValue | null>(null);
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const value = useSubscriptionContext(user?.user_id ?? null);
+  const value = useSubscriptionContext(user?.user_id ?? null, user?.promo_premium_until ?? null);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

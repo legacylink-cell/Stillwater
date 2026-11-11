@@ -64,6 +64,7 @@ class User(BaseModel):
     created_at: str
     apple_linked: bool = False
     has_about: bool = False
+    promo_premium_until: Optional[str] = None  # ISO time; Premium from a promo code until then
 
 
 def to_user(doc: dict) -> User:
@@ -146,6 +147,8 @@ _premium_cache: dict = {}  # user_id -> (expires_at_monotonic, is_premium)
 async def has_premium(uid: str) -> Optional[bool]:
     """Ask RevenueCat whether this user has an active 'pro' entitlement.
     Returns None when the server can't tell (no key / RevenueCat unreachable)."""
+    if await promo_active(uid):
+        return True
     if not REVENUECAT_SECRET_API_KEY:
         return None
     hit = _premium_cache.get(uid)
@@ -164,6 +167,48 @@ async def has_premium(uid: str) -> Optional[bool]:
         return None
     _premium_cache[uid] = (time.monotonic() + (300 if active else 30), active)
     return active
+
+
+# ---------- Promo codes: free Premium for a set number of days ----------
+# Edit this list to add codes; it is synced into the database on startup (uses are kept).
+PROMO_CODES = [
+    {"code": "STILLWATER30", "days": 30, "max_uses": 500},
+    {"code": "FRIENDS90", "days": 90, "max_uses": 100},
+    {"code": "VIPYEAR", "days": 365, "max_uses": 20},
+    {"code": "FAMILY2026", "days": 36500, "max_uses": 10000},  # family: Premium for life
+]
+
+
+async def promo_active(uid: str) -> bool:
+    doc = await db.users.find_one({"user_id": uid}, {"_id": 0, "promo_premium_until": 1})
+    until = doc and doc.get("promo_premium_until")
+    return bool(until) and datetime.fromisoformat(until) > now_utc()
+
+
+class PromoBody(BaseModel):
+    code: str = Field(min_length=3, max_length=40)
+
+
+@api_router.post("/promo/redeem")
+async def redeem_promo(body: PromoBody, request: Request):
+    user = await get_current_user(request)
+    code = re.sub(r"\s+", "", body.code).upper()
+    promo = await db.promo_codes.find_one({"code": code, "active": True}, {"_id": 0})
+    if not promo:
+        raise HTTPException(404, "That code isn't valid. Check the spelling and try again.")
+    if await db.promo_redemptions.find_one({"code": code, "user_id": user.user_id}):
+        raise HTTPException(409, "You've already used this code.")
+    # Reserve a use atomically so a code can't go over its limit.
+    res = await db.promo_codes.update_one({"code": code, "active": True, "uses": {"$lt": promo["max_uses"]}}, {"$inc": {"uses": 1}})
+    if res.modified_count == 0:
+        raise HTTPException(410, "This code has reached its limit.")
+    doc = await db.users.find_one({"user_id": user.user_id}, {"_id": 0, "promo_premium_until": 1})
+    cur = doc and doc.get("promo_premium_until")
+    start = max(now_utc(), datetime.fromisoformat(cur)) if cur else now_utc()
+    until = (start + timedelta(days=promo["days"])).isoformat()
+    await db.users.update_one({"user_id": user.user_id}, {"$set": {"promo_premium_until": until}})
+    await db.promo_redemptions.insert_one({"code": code, "user_id": user.user_id, "redeemed_at": now_utc().isoformat(), "until": until})
+    return {"premium_until": until, "days": promo["days"]}
 
 
 def month_start() -> datetime:
@@ -368,6 +413,9 @@ async def delete_account(body: DeleteAccountBody, request: Request):
     await db.checkins.delete_many({"user_id": uid})
     await db.reports.delete_many({"user_id": uid})
     await db.user_sessions.delete_many({"user_id": uid})
+    for r in await db.promo_redemptions.find({"user_id": uid}, {"_id": 0, "code": 1}).to_list(100):
+        await db.promo_codes.update_one({"code": r["code"], "uses": {"$gt": 0}}, {"$inc": {"uses": -1}})
+    await db.promo_redemptions.delete_many({"user_id": uid})
     await db.users.delete_one({"user_id": uid})
     logger.info("Deleted account %s (apple_revoked=%s)", uid, apple_revoked)
     return {"ok": True, "apple_revoked": apple_revoked}
@@ -965,6 +1013,14 @@ async def startup():
     await db.user_sessions.create_index("expires_at", expireAfterSeconds=0)
     await db.med_sessions.create_index([("user_id", 1), ("completed_at", -1)])
     await db.scripts.create_index("id", unique=True)
+    await db.promo_codes.create_index("code", unique=True)
+    await db.promo_redemptions.create_index([("code", 1), ("user_id", 1)], unique=True)
+    for p in PROMO_CODES:
+        await db.promo_codes.update_one(
+            {"code": p["code"]},
+            {"$set": {"days": p["days"], "max_uses": p["max_uses"], "active": True}, "$setOnInsert": {"uses": 0}},
+            upsert=True,
+        )
 
 
 @app.on_event("shutdown")

@@ -220,6 +220,11 @@ export default function Paywall() {
         <Press testID="paywall-restore-button" style={styles.secondary} onPress={onRestore} disabled={sub.isRestoring}>
           {sub.isRestoring ? <ActivityIndicator color={colors.onSurfaceSecondary} /> : <Text style={styles.secondaryText}>Restore purchases</Text>}
         </Press>
+        {!sub.isSubscribed ? (
+          <Press testID="paywall-redeem-link" style={styles.secondary} onPress={() => router.push("/redeem")}>
+            <Text style={styles.secondaryText}>Have a promo code?</Text>
+          </Press>
+        ) : null}
         <Text style={styles.legal}>
           {isTestStore ? "Test mode: purchases here are simulated and free. " : ""}
           {selected

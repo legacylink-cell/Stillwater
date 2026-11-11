@@ -42,7 +42,7 @@ function RootNav() {
     loadReminders()
       .then(async (r) => {
         const about = await api<AboutMe>("/me/about").catch(() => null);
-        await scheduleReminders(r, about?.reasons ?? []);
+        await scheduleReminders(r, { ...(about ?? {}), name: user?.name });
       })
       .catch(() => {});
   }, [userId]);
@@ -95,6 +95,7 @@ function RootNav() {
         <Stack.Screen name="ai-consent" options={{ presentation: "modal" }} />
         <Stack.Screen name="profile" />
         <Stack.Screen name="paywall" options={{ presentation: "modal" }} />
+        <Stack.Screen name="redeem" options={{ presentation: "modal" }} />
         <Stack.Screen name="premium-welcome" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         <Stack.Screen name="kids-breathing" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         <Stack.Screen name="voices" />

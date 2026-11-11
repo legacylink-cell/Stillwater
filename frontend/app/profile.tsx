@@ -27,7 +27,7 @@ export default function Profile() {
   const [deleting, setDeleting] = useState(false);
   const [delError, setDelError] = useState<string | null>(null);
   const [faceIdMsg, setFaceIdMsg] = useState<string | null>(null);
-  const { hasEntitlement, previewUnlocked, setPreviewUnlock, isSubscribed } = useSubscription();
+  const { hasEntitlement, previewUnlocked, setPreviewUnlock, isSubscribed, promoActive, promoUntil } = useSubscription();
   const usage = useQuery({ queryKey: ["usage"], queryFn: () => api<Usage>("/usage") });
   const prefs = usePrefs();
   const aiConsent = useAiConsent();
@@ -155,14 +155,21 @@ export default function Profile() {
             <Text style={styles.premiumSub} testID="profile-premium-status">
               {hasEntitlement
                 ? "Active · voice & kids unlocked"
-                : previewUnlocked
-                  ? "Unlocked for testing (preview only)"
-                  : "Unlock the voice guide and Kids corner"}
+                : promoActive && promoUntil
+                  ? `Promo Premium until ${new Date(promoUntil).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}`
+                  : previewUnlocked
+                    ? "Unlocked for testing (preview only)"
+                    : "Unlock the voice guide and Kids corner"}
             </Text>
           </View>
           <Feather name="chevron-right" size={20} color={colors.onBrandPrimary} />
         </Press>
         )}
+        {!hasEntitlement ? (
+          <Press testID="profile-redeem-row" style={styles.manageLink} onPress={() => router.push("/redeem")}>
+            <Text style={styles.manageText}>{promoActive ? "Add another promo code" : "Redeem a promo code"}</Text>
+          </Press>
+        ) : null}
         {isSubscribed && usage.data ? (
           <View style={styles.meter} testID="profile-usage-meter">
             <View style={styles.meterTop}>

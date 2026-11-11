@@ -30,6 +30,7 @@ type AuthCtx = {
   guest: boolean;
   continueAsGuest: () => void;
   exitGuest: () => void;
+  refreshUser: () => Promise<void>;
 };
 
 const GUEST_KEY = "guest_mode";
@@ -195,7 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ user, loading, locked, biometricLabel, faceIdEnabled, unlock, setFaceIdEnabled, signInEmail, register, signInApple, signOut, deleteAccount, guest, continueAsGuest, exitGuest }}
+      value={{ user, loading, locked, biometricLabel, faceIdEnabled, unlock, setFaceIdEnabled, signInEmail, register, signInApple, signOut, deleteAccount, guest, continueAsGuest, exitGuest, refreshUser: loadMe }}
     >
       {children}
     </Ctx.Provider>
