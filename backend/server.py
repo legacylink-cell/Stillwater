@@ -1001,6 +1001,17 @@ async def root():
 ARTWORK_PATH = Path(__file__).parent / "static" / "artwork.png"
 
 
+STORE_KIT = Path(__file__).parent.parent / "store_assets" / "Stillwater_1.0.2_store_kit.zip"
+
+
+@api_router.get("/download/store-kit.zip")
+async def download_store_kit():
+    """App Store screenshots, previews and release notes for the owner to download."""
+    if not STORE_KIT.exists():
+        raise HTTPException(404, "Not available")
+    return FileResponse(STORE_KIT, media_type="application/zip", filename=STORE_KIT.name)
+
+
 @api_router.get("/artwork.png")
 async def artwork():
     """Stillwater artwork for the iPhone lock screen / Control Center player."""
