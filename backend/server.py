@@ -657,7 +657,7 @@ class KidInfo(BaseModel):
 
 class AboutMe(BaseModel):
     reasons: List[Literal["stress", "sleep", "parenting", "focus", "connection", "grief"]] = Field(default_factory=list, max_length=6)
-    role: Optional[str] = Field(default=None, max_length=60)
+    role: Optional[str] = Field(default=None, max_length=200)  # one or more roles, comma-separated
     weighs: Optional[str] = Field(default=None, max_length=300)
     whole: Optional[str] = Field(default=None, max_length=300)
     style: Optional[Literal["gentle", "direct", "spiritual", "practical"]] = None
@@ -704,7 +704,7 @@ async def personal_context(uid: str) -> str:
     if a.get("reasons"):
         bits.append("They came to Stillwater for: " + ", ".join(a["reasons"]) + ".")
     if a.get("role"):
-        bits.append(f"Their role in life: {a['role']}.")
+        bits.append(f"Their roles in life: {a['role']}.")
     if a.get("weighs"):
         bits.append(f"What weighs on them lately: {a['weighs']}.")
     if a.get("whole"):
@@ -830,22 +830,24 @@ async def get_script(script_id: str, request: Request):
 # ---------- Voice narration (OpenAI TTS) ----------
 TTS_MODEL = "gpt-4o-mini-tts"
 TTS_VOICE = "shimmer"
-TTS_VERSION = 2  # bump to re-record cached narrations with new voice settings
+TTS_VERSION = 3  # bump to re-record cached narrations with new voice settings
 TTS_SR = 24000  # OpenAI "pcm" output: 24 kHz, 16-bit, mono
+# Delivery notes for a real person, not a "meditation voice": natural, unperformed, with breath.
 TTS_INSTRUCTIONS = (
-    "Voice: a soft, breathy, intimate voice, close to a gentle whisper, as if guiding someone lying down "
-    "with their eyes closed. Pace: very slow and unhurried, lingering on each word, letting every phrase trail off "
-    "gently. Tone: deeply calm, warm, nurturing and soothing. Slightly lower pitch, softened consonants, relaxed "
-    "breathing between words. Do NOT sound like you are reading aloud, narrating or presenting; no upbeat "
-    "intonation, no emphasis, no energy."
+    "You are a real woman, an experienced meditation teacher, recording in a quiet room for one listener you care about. "
+    "Speak naturally, the way you actually talk to a friend who is lying down with their eyes closed: relaxed, warm and "
+    "sincere, at a slow, unhurried pace. Let your voice have natural human variation: soft breaths before phrases, a "
+    "gentle smile in some words, slight lengthening of calming words like 'slowly', 'soften' and 'rest'. At every '...' "
+    "take a real, relaxed pause. Never whisper theatrically, never sound like an announcer, an audiobook narrator or a "
+    "voice assistant; no sing-song rhythm, no rising endings, no emphasis for effect. Just present, kind and human."
 )
 TTS_KIDS_INSTRUCTIONS = (
-    "Voice: a soft, warm, tender voice, like a loving parent whispering a bedtime story beside a sleepy "
-    "child. Pace: very slow and unhurried, lingering on words and letting phrases trail off. Tone: gentle, cozy, "
-    "with a quiet smile and soft wonder. Do NOT sound like reading aloud or performing; never loud, bright or excited."
+    "You are a real mum sitting on the edge of your child's bed at night, reading a bedtime story softly. Speak naturally "
+    "and tenderly, slow and cosy, with quiet warmth and a little wonder in your voice, small natural breaths, and real "
+    "pauses at every '...'. Never sound like a performer, narrator or voice assistant; never loud, bright or excited."
 )
 TTS_FALLBACK = ("tts-1", "shimmer")
-PAUSE_PHRASE, PAUSE_PARAGRAPH, LEAD_IN = 1.8, 3.2, 1.0  # seconds of real silence
+PAUSE_PHRASE, PAUSE_PARAGRAPH, LEAD_IN = 1.2, 3.0, 1.0  # seconds of real silence
 tts_locks: dict = {}
 
 
@@ -856,21 +858,24 @@ def clean_for_tts(text: str) -> str:
 
 
 def split_phrases(text: str) -> List[tuple]:
-    """Split into spoken phrases (at '...' and paragraph breaks) with the silence to insert after each."""
+    """Split into paragraphs (recorded in one take each, so the voice flows like a person speaking),
+    with real silence after each. Very long paragraphs are split at sentence ends."""
     out = []
     for para in re.split(r"\n\s*\n|\n", text):
-        parts = [p.strip(" ,;") for p in re.split(r"\.\.\.|…", para)]
-        parts = [p for p in parts if re.search(r"\w", p)]
-        merged: List[str] = []
-        for p in parts:  # keep phrases long enough to sound natural
-            if merged and len(merged[-1]) < 30:
-                merged[-1] = f"{merged[-1]}, {p}"
+        para = para.strip()
+        if not re.search(r"\w", para):
+            continue
+        chunks, cur = [], ""
+        for sent in re.split(r"(?<=[.!?…])\s+", para):
+            if cur and len(cur) + len(sent) > 1200:
+                chunks.append(cur)
+                cur = sent
             else:
-                merged.append(p)
-        for i, p in enumerate(merged):
-            if not re.search(r"[.!?]$", p):
-                p += "."
-            out.append((p[:1500], PAUSE_PARAGRAPH if i == len(merged) - 1 else PAUSE_PHRASE))
+                cur = f"{cur} {sent}".strip()
+        if cur:
+            chunks.append(cur)
+        for i, c in enumerate(chunks):
+            out.append((c, PAUSE_PARAGRAPH if i == len(chunks) - 1 else PAUSE_PHRASE))
     return out
 
 
@@ -888,7 +893,7 @@ def encode_mp3(pcm: bytes) -> bytes:
 
 
 async def synthesize(text: str, instructions: str, voice: str = TTS_VOICE) -> bytes:
-    """Record each phrase separately, then stitch with real silences for a slow, meditative pace."""
+    """Record each paragraph in one natural take, then stitch with real silences for a slow, meditative pace."""
     tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
     sem = asyncio.Semaphore(5)
     phrases = split_phrases(text)
@@ -899,7 +904,7 @@ async def synthesize(text: str, instructions: str, voice: str = TTS_VOICE) -> by
             try:
                 return await asyncio.wait_for(
                     tts.generate_speech(text=phrase, model=TTS_MODEL, voice=voice,
-                                        instructions=instructions, response_format="pcm"), timeout=90)
+                                        instructions=f"{instructions} {VOICES[voice]['persona']}", response_format="pcm"), timeout=120)
             except Exception:  # noqa: BLE001
                 logger.exception("primary TTS failed, using fallback")
                 return await asyncio.wait_for(
@@ -913,16 +918,16 @@ async def synthesize(text: str, instructions: str, voice: str = TTS_VOICE) -> by
     return encode_mp3(bytes(pcm))
 
 
-# Calm guide voices users can choose from (gpt-4o-mini-tts voices; fallback = tts-1 voice).
+# Calm guide voices users can choose from: five women (gpt-4o-mini-tts voices; fallback = tts-1 voice).
 VOICES = {
-    "shimmer": {"name": "Shimmer", "fallback": "shimmer"},
-    "sage": {"name": "Sage", "fallback": "nova"},
-    "coral": {"name": "Coral", "fallback": "shimmer"},
-    "ash": {"name": "Ash", "fallback": "onyx"},
-    "onyx": {"name": "Onyx", "fallback": "onyx"},
+    "shimmer": {"name": "Lena", "fallback": "shimmer", "persona": "Your voice is soft, light and airy, close and gentle."},
+    "coral": {"name": "Maya", "fallback": "coral", "persona": "Your voice is warm, motherly and full of quiet kindness."},
+    "sage": {"name": "Elise", "fallback": "sage", "persona": "Your voice is calm, grounded and steady, like a wise friend."},
+    "nova": {"name": "Nora", "fallback": "nova", "persona": "Your voice is gentle and bright with a soft, natural smile, never energetic."},
+    "alloy": {"name": "Claire", "fallback": "alloy", "persona": "Your voice is clear, smooth and soothing, low and relaxed."},
 }
-VoiceId = Literal["shimmer", "sage", "coral", "ash", "onyx"]
-SAMPLE_TEXT = "Hello... I'm here with you... Let's take one slow breath in... and gently let it go."
+VoiceId = Literal["shimmer", "coral", "sage", "nova", "alloy"]
+SAMPLE_TEXT = "Hi... I'm really glad you're here. Let's take one slow breath in together... and gently let it go."
 
 
 def audio_fields(voice: str) -> tuple:
@@ -933,7 +938,7 @@ def audio_fields(voice: str) -> tuple:
 
 
 @api_router.post("/meditations/{script_id}/audio")
-async def script_audio(script_id: str, request: Request, voice: VoiceId = "shimmer"):
+async def script_audio(script_id: str, request: Request, voice: VoiceId = "coral"):
     user = await get_current_user(request)
     doc = await db.scripts.find_one({"id": script_id, "user_id": user.user_id}, {"_id": 0})
     if not doc:
@@ -964,7 +969,7 @@ async def script_audio(script_id: str, request: Request, voice: VoiceId = "shimm
 
 
 @api_router.get("/audio/{script_id}.mp3")
-async def get_audio(script_id: str, voice: VoiceId = "shimmer"):
+async def get_audio(script_id: str, voice: VoiceId = "coral"):
     id_field, _ = audio_fields(voice)
     doc = await db.scripts.find_one({"id": script_id}, {"_id": 0, id_field: 1})
     if not doc or not doc.get(id_field):

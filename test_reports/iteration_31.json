@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 31: five women guide voices and multi-select roles in About me. Backend 13/13 pytest passed. The 5 women's samples (coral/shimmer/sage/nova/alloy) return 200 audio/mpeg (>20KB). ash/onyx/echo return 422 on sample, narration and audio GET. Coral narration for a TEST_ premium user's script was generated in about 11s (paragraph takes, no fallback used) and is about 103s of mp3. A second call returns the cached file. audio_coral_version is 3. PUT /me/about accepts a 200-char role and rejects 201 chars. Frontend checks passed at 375x667. The Profile → Guide voice screen and the voice sheets on generate and session show exactly Maya, Lena, Elise, Nora and Claire with their descriptions, with no Man/Woman labels. Samples play (pause icon shows, GET /api/voices/{id}/sample.mp3 is called). Choosing a voice updates 'Voice: X' and the profile value. The default is Maya. Migration works: listening_prefs with onyx shows Maya on Profile; with ash, the session chip shows Maya and the app sends POST /audio?voice=coral (200) and GET mp3 (200). Switching to Nora in the session sends voice=nova (200). About me step 2: several chips can be selected and deselected, the custom input accepts spaces and commas, the saved role is 'Parent, Student, Night shift nurse, dog mom', and reopening restores the chips and the custom text. No deprecated expo packages found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/meditations/{id}/audio, GET /api/audio/{id}.mp3", "issue": "The default voice query param is still 'shimmer' (Lena), but the app's default is coral (Maya). A client that leaves out ?voice gets Lena. Consider making coral the default, keeping shimmer's legacy field mapping."},
+      {"endpoint": "db.voice_samples / scripts", "issue": "Old ash/onyx sample docs (version 2) and any audio_ash_id/audio_onyx_id GridFS files on scripts are never cleaned up. These are orphaned files that use storage."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "about-me save", "issue": "Save calls router.back(). When /about-me is opened directly with no history (deep link or web reload), the console logs \"The action 'GO_BACK' was not handled by any navigator\" and the screen stays open after a successful save. Use router.canGoBack() ? back() : replace('/profile').", "testID": "about-next", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "generate", "issues": ["The VoiceChip uses alignSelf:'center', so it sits centered under the left-aligned 'Who guides you?' label. This looks misaligned. Allow an align prop or left-align it here."]},
+      {"screen": "about-me / voices", "issues": ["Selected chip text is white on #7D8F7A, about 3.4:1 contrast, which is below 4.5:1 for 15px text (probably pre-existing brand colour).", "accessibilityState={{selected}} on voice-option-* and about-role-* is not exposed on web (aria-selected is null). Screen readers on web cannot tell which item is selected."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_voices_women_iter31.py", "/app/backend/tests/setup_iter31.sh", "/app/test_reports/pytest/iter31_results.xml", ".screenshots/s31_voices.png", ".screenshots/s31_sample_playing.png", ".screenshots/s31_session_maya.png", ".screenshots/s31_session_sheet.png", ".screenshots/s31_about_roles.png", ".screenshots/s31_about_reopen.png"],
+  "action_items": [
+    "(Optional) Make 'coral' the backend default voice for /meditations/{id}/audio and /audio/{id}.mp3",
+    "(Optional) about-me.tsx save(): fall back to router.replace('/profile') when !router.canGoBack()",
+    "(Optional) Clean up orphaned ash/onyx voice_samples and per-script ash/onyx audio GridFS files",
+    "(Optional) Left-align the generate-voice-chip under 'Who guides you?'"
+  ],
+  "critical_code_review_comments": [
+    "prefs.tsx migration maps unknown voices to coral in memory but only writes it to storage on the next update(). This is harmless because it re-migrates on every load.",
+    "about-me.tsx: if a custom role matches a chip label in different case (e.g. 'parent'), it is stored twice ('Parent, parent'). Minor.",
+    "Combined role max is about 66 (chips) + 80 (custom) + separators, which is under the backend's 200-char limit. OK.",
+    "session.tsx waits for prefs.loaded before requesting narration, so it never requests the default voice by mistake. Verified.",
+    "session.tsx is still over 700 lines (carried over)"
+  ],
+  "updated_files": ["/app/backend/tests/test_voices_women_iter31.py (new)", "/app/backend/tests/setup_iter31.sh (new)"],
+  "success_rate": {"backend": "100% (13/13)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Created TEST_ users test_voice31_* (pytest fixture, twice) and test_voiceui31_1794512772@example.com (user_dbe37cb90a23) with FAMILY2026, plus copied scripts TEST_voice31_* and TEST_voiceui31_1 (copied from 6a3d17ec...). All were deleted by id and through POST /api/auth/delete-account. FAMILY2026 uses = 0 and promo_redemptions = 0. Seeded user_test0001's About me was not touched (role 'Parent').",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use setup_iter31.sh for a premium TEST_ user with a script that has no cached audio. The token is written to /tmp/iter31_token and the script id is TEST_voiceui31_1. listening_prefs is double-JSON-encoded in localStorage: JSON.stringify(JSON.stringify({voice,bgVolume,sleepMin})). Each browser_automation call is a fresh context. Run pytest with '-n 0 -s' to see prints (pytest.ini uses xdist). Selected chip state = background rgb(125,143,122) vs off rgb(242,239,235).",
+  "rca_of_issue": "N/A"
+}

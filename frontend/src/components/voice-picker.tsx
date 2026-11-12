@@ -68,7 +68,7 @@ export function VoiceList({ onSelect }: { onSelect?: (id: VoiceId) => void }) {
               <Feather name={selected ? "check-circle" : "circle"} size={22} color={selected ? colors.brandPrimary : colors.muted} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>
-                  {v.name} <Text style={styles.gender}>· {v.gender}</Text>
+                  {v.name}
                 </Text>
                 <Text style={styles.desc}>{v.desc}</Text>
               </View>
@@ -155,7 +155,6 @@ const useStyles = makeStyles((c) => ({
   },
   rowSelected: { borderColor: c.brandPrimary, backgroundColor: c.surfaceTertiary },
   name: { fontSize: 16, fontWeight: "600", color: c.onSurface },
-  gender: { fontSize: 13, fontWeight: "400", color: c.muted },
   desc: { fontSize: 13, color: c.muted, marginTop: 2 },
   play: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
   chip: {

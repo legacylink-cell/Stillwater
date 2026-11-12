@@ -1,11 +1,13 @@
-export type VoiceId = "shimmer" | "sage" | "coral" | "ash" | "onyx";
+export type VoiceId = "shimmer" | "coral" | "sage" | "nova" | "alloy";
 
-export const VOICES: { id: VoiceId; name: string; desc: string; gender: "Woman" | "Man" }[] = [
-  { id: "shimmer", name: "Shimmer", desc: "Soft and airy, almost a whisper", gender: "Woman" },
-  { id: "sage", name: "Sage", desc: "Calm, grounded and clear", gender: "Woman" },
-  { id: "coral", name: "Coral", desc: "Warm and gently nurturing", gender: "Woman" },
-  { id: "ash", name: "Ash", desc: "Soft, steady and reassuring", gender: "Man" },
-  { id: "onyx", name: "Onyx", desc: "Deep, slow and soothing", gender: "Man" },
+// Five women guides, each with her own warmth.
+export const VOICES: { id: VoiceId; name: string; desc: string }[] = [
+  { id: "coral", name: "Maya", desc: "Warm, motherly and kind" },
+  { id: "shimmer", name: "Lena", desc: "Soft, light and close" },
+  { id: "sage", name: "Elise", desc: "Calm, grounded and steady" },
+  { id: "nova", name: "Nora", desc: "Gentle, with a soft smile" },
+  { id: "alloy", name: "Claire", desc: "Clear, smooth and soothing" },
 ];
 
-export const voiceName = (id: VoiceId) => VOICES.find((v) => v.id === id)?.name ?? "Shimmer";
+export const isVoiceId = (v: unknown): v is VoiceId => VOICES.some((x) => x.id === v);
+export const voiceName = (id: VoiceId) => VOICES.find((v) => v.id === id)?.name ?? "Maya";

@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { storage } from "@/src/utils/storage";
-import type { VoiceId } from "@/src/voices";
+import { isVoiceId, type VoiceId } from "@/src/voices";
 
 // Listening preferences, remembered on this device for every session.
 export type Prefs = { voice: VoiceId; bgVolume: number; sleepMin: number };
-const DEFAULTS: Prefs = { voice: "shimmer", bgVolume: 0.4, sleepMin: 15 };
+const DEFAULTS: Prefs = { voice: "coral", bgVolume: 0.4, sleepMin: 15 };
 const KEY = "listening_prefs";
 
 type Ctx = Prefs & { loaded: boolean; update: (patch: Partial<Prefs>) => void };
@@ -19,7 +19,11 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     storage
       .getItem<string>(KEY, "")
       .then((raw) => {
-        if (raw) setPrefs({ ...DEFAULTS, ...JSON.parse(raw) });
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        // Older builds offered men's voices; move anyone on those to Maya.
+        if (!isVoiceId(saved.voice)) saved.voice = DEFAULTS.voice;
+        setPrefs({ ...DEFAULTS, ...saved });
       })
       .catch(() => {})
       .finally(() => setLoaded(true));

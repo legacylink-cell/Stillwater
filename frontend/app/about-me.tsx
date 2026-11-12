@@ -24,6 +24,8 @@ const STYLES: [NonNullable<AboutMe["style"]>, string, string][] = [
 ];
 const EMPTY: AboutMe = { reasons: [], role: null, weighs: null, whole: null, style: null, kids: [] };
 const STEPS = 6;
+// Roles are stored as one comma-separated string ("Parent, Student"), custom words last.
+const splitRoles = (r: string | null) => (r ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 
 export default function AboutMeScreen() {
   const styles = useStyles();
@@ -38,8 +40,12 @@ export default function AboutMeScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [customRole, setCustomRole] = useState("");
   useEffect(() => {
-    if (current.data) setA({ ...EMPTY, ...current.data });
+    if (!current.data) return;
+    const all = splitRoles(current.data.role);
+    setA({ ...EMPTY, ...current.data, role: all.filter((x) => ROLES.includes(x)).join(", ") || null });
+    setCustomRole(all.filter((x) => !ROLES.includes(x)).join(", "));
   }, [current.data]);
 
   const save = async () => {
@@ -47,11 +53,13 @@ export default function AboutMeScreen() {
     setError(null);
     try {
       const kids = a.kids.filter((k) => k.name.trim()).map((k) => ({ name: k.name.trim(), age: Math.min(18, Math.max(0, k.age || 0)) }));
-      const body = { ...a, kids, role: a.role?.trim() || null, weighs: a.weighs?.trim() || null, whole: a.whole?.trim() || null };
+      const role = [...splitRoles(a.role).filter((x) => ROLES.includes(x)), customRole.trim()].filter(Boolean).join(", ") || null;
+      const body = { ...a, kids, role, weighs: a.weighs?.trim() || null, whole: a.whole?.trim() || null };
       await api("/me/about", { method: "PUT", body });
       qc.setQueryData(["about"], body);
       loadReminders().then((r) => scheduleReminders(r, { ...body, name: user?.name })).catch(() => {});
-      router.back();
+      if (router.canGoBack()) router.back();
+      else router.replace("/profile");
     } catch (e: any) {
       setError(e?.message ?? "Couldn't save. Please try again.");
       setSaving(false);
@@ -84,11 +92,31 @@ export default function AboutMeScreen() {
         return (
           <>
             <Text style={styles.q}>Who are you in your days?</Text>
-            <Text style={styles.hint}>Pick one, or write your own.</Text>
+            <Text style={styles.hint}>Choose all that fit, or add your own.</Text>
             <View style={styles.chips}>
-              {ROLES.map((r) => <Chip key={r} id={`about-role-${r.toLowerCase().replace(/\s/g, "-")}`} on={a.role === r} label={r} onPress={() => setA({ ...a, role: r })} />)}
+              {ROLES.map((r) => {
+                const picked = splitRoles(a.role);
+                const on = picked.includes(r);
+                return (
+                  <Chip
+                    key={r}
+                    id={`about-role-${r.toLowerCase().replace(/\s/g, "-")}`}
+                    on={on}
+                    label={r}
+                    onPress={() => setA({ ...a, role: (on ? picked.filter((x) => x !== r) : [...picked, r]).join(", ") || null })}
+                  />
+                );
+              })}
             </View>
-            <TextInput testID="about-role-input" style={styles.input} placeholder="Or in your words…" placeholderTextColor={colors.muted} value={ROLES.includes(a.role ?? "") ? "" : (a.role ?? "")} onChangeText={(t) => setA({ ...a, role: t })} maxLength={60} />
+            <TextInput
+              testID="about-role-input"
+              style={styles.input}
+              placeholder="Or in your words…"
+              placeholderTextColor={colors.muted}
+              value={customRole}
+              onChangeText={setCustomRole}
+              maxLength={80}
+            />
           </>
         );
       case 2:
