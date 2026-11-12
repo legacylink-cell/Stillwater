@@ -118,6 +118,11 @@ export function refreshLockScreen() {
 }
 
 let tonePlayer: AudioPlayer | null = null;
+// Told when the tone starts/stops playing from outside the app UI (lock screen, Control Center, a call).
+let toneListener: ((playing: boolean) => void) | null = null;
+export function setToneListener(fn: ((playing: boolean) => void) | null) {
+  toneListener = fn;
+}
 let toneKind: WaveId | "off" = "off";
 let toneLevel = 0.6;
 
@@ -148,6 +153,10 @@ export async function setTone(kind: WaveId | "off", play: boolean, lockScreenTit
   tonePlayer = createAudioPlayer(TONES[kind]);
   tonePlayer.loop = true;
   tonePlayer.volume = toneLevel;
+  const me = tonePlayer;
+  me.addListener("playbackStatusUpdate", (st) => {
+    if (tonePlayer === me && st.isLoaded && !st.isBuffering) toneListener?.(st.playing); // ignore replaced players
+  });
   if (lockScreenTitle) await showOnLockScreen(tonePlayer, lockScreenTitle, scene);
   if (play) {
     tonePlayer?.play();
@@ -170,6 +179,9 @@ export function stopTone() {
 }
 
 let ambientPlayer: AudioPlayer | null = null;
+export function getAmbientPlayer() {
+  return ambientPlayer;
+}
 let ambientKind: Ambient = "off";
 let ambientLevel = 0.3;
 

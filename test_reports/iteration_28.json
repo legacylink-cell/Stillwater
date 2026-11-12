@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend-only test of lock-screen pause sync fix (web proxy: hooked HTMLMediaElement.play via init script and paused/played the underlying <audio> elements). SOUNDS (premium TEST_ user via FAMILY2026): external pause of brainwave tone -> rain bed paused, status 'Delta · paused', brainwaves-resume ('Resume Delta') + brainwaves-stop shown, timer frozen (14:56 before and after ~7s pause); tapping Resume resumes tone+bed and countdown continues; external play also resumes UI; wave switch / bed switch mid-play does not falsely pause; Stop saved session ('Saved 1 min of Theta to your journey.'). FREE user (test_session_token_123): 60s preview still stops with preview notice; paused time not counted. SESSION with real cached narration (voice ready): external narrator pause -> icon flips to play, timer frozen, rain + theta tone paused; external play -> all resume and timer continues; in-app pause/resume OK; voice switch (Shimmer->Ash, restartForNewVoice) resets timer to 5:00, paused, replay works and external pause on the NEW narrator also syncs; narration ending naturally (~112s) does NOT pause the session, timer runs to end and completes ('2 mindful minutes added'); Finish & save works. No page errors. One layout bug: paused-state Stop button collapses to 32px wide on web.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/audio/{script_id}.mp3", "issue": "No HTTP Range support (Range request returns 200 full body, no Accept-Ranges). Setting currentTime on web restarts audio from 0; lock-screen scrubbing/seek on iOS may also fail. Consider StreamingResponse with Range/206 support."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Sounds paused-state player panel", "issue": "When paused (Resume + Stop shown), brainwaves-stop is only 32px wide (content needs 68px): 'Stop' label/square icon overflow and overlap the Resume button and (free user) the Unlock button; status text 'Delta · paused' is clipped ('Delta · pa'). Premium screenshot shows Stop text running off the right edge. Root cause: styles.stopSmall = { flex: 0, ... } -> on react-native-web flex:0 becomes flex-basis 0, so the button shrinks to its padding. Fix: use { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minWidth: 88 } (or give Resume flex:1 and Stop a fixed width) and consider hiding the sub-status line in the small Stop.", "testID": "brainwaves-stop", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Sounds", "issues": ["Touch target of brainwaves-stop in paused state is 32x56 (<44 wide)", "No in-app Pause while playing (only Stop) - the paused state is reachable only via lock screen; consider an in-app pause for parity"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/sounds_paused.png", ".screenshots/free_paused.png", ".screenshots/session_ext_paused.png", ".screenshots/session_after_end.png"],
+  "action_items": [
+    "Fix Sounds paused-state Stop button collapse (styles.stopSmall flex:0 -> flexGrow:0/flexShrink:0/flexBasis:'auto' + minWidth>=88), verify at 375px for both premium (Resume+Stop) and free (Resume+Stop+Unlock) layouts",
+    "Harden src/audio.ts setTone listener against stale players: capture the player in the closure and only forward events when p === tonePlayer (on iOS release() pauses the old player before remove(); its async 'paused' status could arrive after the new tone started when switching waves mid-play and flip the UI to paused while music plays). Not reproducible on web because web remove() nulls handlers.",
+    "Edge case: after narration ends (session timer still running for ambient), lock screen still controls the finished narrator, so lock-screen Pause no longer pauses ambient/tone/timer. Consider handing the lock screen to the ambient/tone player after didJustFinish, or accept.",
+    "Optional: add Range support to /api/audio for seek/scrub",
+    "session.tsx is 803 lines (>700) - consider splitting (sleep-timer view, report modal, sound row)"
+  ],
+  "critical_code_review_comments": [
+    "session.tsx narrator listener correctly ignores buffering/didJustFinish/ended and re-anchors timer on external play - verified working",
+    "sounds.tsx toneListener uses refs (pausedRef/playingRef) so no stale-closure issues - verified",
+    "Resume button relies solely on the tone playbackStatusUpdate to resume ambient/timer; works on web, depends on native emitting playing=true promptly (expected)"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "95% - all requested flows pass; 1 layout bug"},
+  "seed_data_creation": "Created TEST_ user test_lock_1794452493@example.com (user_f721f9b296c7), redeemed FAMILY2026, inserted script TEST_lockcopy_1 reusing cached audio file ids of user_test0001's script 6a3d17ec... (to test voice without TTS). Cleanup done: deleted the copied script doc by id FIRST (so shared GridFS audio was not deleted - verified 3 audio files intact), then POST /api/auth/delete-account for the TEST user (user, sessions, promo redemption removed). No changes to seeded users.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Web proxy for lock-screen: page.add_init_script that patches HTMLMediaElement.prototype.play to push `this` into window.__audios (expo-audio web uses new Audio(), not in DOM); then pause()/play() elements by src ('brainwaves', 'TEST_...mp3', 'rain.mp3'). test_session_token_456 is NOT premium on fresh browsers (web Test Store state is per browser) - use a TEST_ user + FAMILY2026. For voice: set localStorage ai_consent_v1 = '\"granted\"'; voice requires premium; copying a script doc must not include audience:null (Script model 500s). Play/pause icon glyph: 61886=play, 61874=pause."
+}

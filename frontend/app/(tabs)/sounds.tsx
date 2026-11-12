@@ -10,7 +10,22 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, wi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api";
-import { ambientLevelFor, registerSoundsStop, setAmbient, setAmbientLevel, setTone, setToneLevel, stopAmbient, stopTone, type Ambient } from "@/src/audio";
+import {
+  ambientLevelFor,
+  pauseAmbient,
+  pauseTone,
+  playAmbient,
+  playTone,
+  registerSoundsStop,
+  setAmbient,
+  setAmbientLevel,
+  setTone,
+  setToneLevel,
+  setToneListener,
+  stopAmbient,
+  stopTone,
+  type Ambient,
+} from "@/src/audio";
 import { useAuth } from "@/src/auth";
 import { BRAINWAVE_DISCLAIMER, WAVES, waveById, type Wave } from "@/src/brainwaves";
 import { Press } from "@/src/components/press";
@@ -55,6 +70,12 @@ export default function Brainwaves() {
   const [elapsed, setElapsed] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [pastHero, setPastHero] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
+  const pausedMs = useRef(0);
+  const pauseAt = useRef(0);
+  const listened = () => Math.floor((Date.now() - startedAt.current - pausedMs.current - (pausedRef.current ? Date.now() - pauseAt.current : 0)) / 1000);
   const startedAt = useRef(0);
   const pulse = useSharedValue(1);
 
@@ -78,10 +99,11 @@ export default function Brainwaves() {
   const limit = isSubscribed ? (timer > 0 ? timer * 60 : Infinity) : PREVIEW_SEC;
 
   const stop = async (reason: "user" | "timer" | "preview") => {
+    const secs = listened();
     setPlaying(false);
+    setPaused(false);
     stopTone();
     stopAmbient();
-    const secs = Math.floor((Date.now() - startedAt.current) / 1000);
     if (reason === "preview") {
       setNotice("That was your 60-second preview. Premium unlocks full sessions and sleep music.");
       return;
@@ -114,6 +136,25 @@ export default function Brainwaves() {
     return () => registerSoundsStop(null);
   }, []);
 
+  // Pause / play from the lock screen or Control Center: keep the sleep music and timer in step with the tone.
+  useEffect(() => {
+    setToneListener((isPlaying) => {
+      if (!playingRef.current) return;
+      if (!isPlaying && !pausedRef.current) {
+        pauseAmbient();
+        pauseAt.current = Date.now();
+        pausedRef.current = true;
+        setPaused(true);
+      } else if (isPlaying && pausedRef.current) {
+        playAmbient();
+        pausedMs.current += Date.now() - pauseAt.current;
+        pausedRef.current = false;
+        setPaused(false);
+      }
+    });
+    return () => setToneListener(null);
+  }, []);
+
   // Opened from Breathe or the welcome screen with a suggested frequency.
   useEffect(() => {
     const w = waveById(params.wave);
@@ -126,7 +167,8 @@ export default function Brainwaves() {
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => {
-      const s = Math.floor((Date.now() - startedAt.current) / 1000);
+      if (pausedRef.current) return;
+      const s = listened();
       setElapsed(s);
       const left = limit - s;
       if (left <= FADE_SEC && Number.isFinite(limit)) {
@@ -144,6 +186,8 @@ export default function Brainwaves() {
     setElapsed(0);
     storage.setItem("last_wave", wave.id);
     startedAt.current = Date.now();
+    pausedMs.current = 0;
+    setPaused(false);
     setToneLevel(BASE_TONE);
     await setTone(wave.id, true, `${wave.name} · ${wave.state}`, wave.scene);
     await setAmbient(bed, true);
@@ -160,7 +204,7 @@ export default function Brainwaves() {
 
   const pickBed = (b: Ambient) => {
     setBed(b);
-    if (playing) setAmbient(b, true).then(() => setAmbientLevel(ambientLevelFor(BASE_BED, false)));
+    if (playing) setAmbient(b, !paused).then(() => setAmbientLevel(ambientLevelFor(BASE_BED, false)));
   };
 
   const left = Number.isFinite(limit) ? Math.max(0, limit - elapsed) : elapsed;
@@ -283,20 +327,34 @@ export default function Brainwaves() {
       <View style={[styles.panel, { paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.md }]} testID="brainwaves-player">
         {notice ? <Text style={styles.notice} testID="brainwaves-notice">{notice}</Text> : null}
         <View style={styles.actions}>
-          <Press testID={playing ? "brainwaves-stop" : "brainwaves-play"} style={[styles.play, playing && styles.playGhost]} onPress={playing ? () => stop("user") : start}>
-            <Feather name={playing ? "square" : "play"} size={18} color={playing ? colors.onSurface : colors.onBrandPrimary} />
-            <View style={{ alignItems: "center" }}>
-              <Text style={[styles.playText, playing && { color: colors.onSurface }]}>
-                {playing ? "Stop" : isSubscribed ? `Play ${wave.name}` : "Play 60-sec preview"}
-              </Text>
-              <Text style={[styles.playSub, playing && { color: colors.onSurfaceSecondary }]} testID="brainwaves-status">
-                {playing
-                  ? `${wave.name} · ${Number.isFinite(limit) ? `${fmt(left)} left` : `${fmt(elapsed)}`}`
-                  : `${BEDS.find((b) => b.id === bed)?.label}${isSubscribed ? ` · ${timer ? `${timer} min` : "until I stop"}` : ""}`}
-              </Text>
-            </View>
-          </Press>
-          {!isSubscribed ? (
+          {playing ? (
+            <>
+              <Press testID={paused ? "brainwaves-resume" : "brainwaves-pause"} style={styles.play} onPress={() => (paused ? playTone() : pauseTone())}>
+                <Feather name={paused ? "play" : "pause"} size={18} color={colors.onBrandPrimary} />
+                <View style={{ alignItems: "center", flexShrink: 1 }}>
+                  <Text style={styles.playText}>{paused ? `Resume ${wave.name}` : "Pause"}</Text>
+                  <Text style={styles.playSub} testID="brainwaves-status" numberOfLines={1}>
+                    {`${wave.name} · ${paused ? "paused" : Number.isFinite(limit) ? `${fmt(left)} left` : fmt(elapsed)}`}
+                  </Text>
+                </View>
+              </Press>
+              <Press testID="brainwaves-stop" style={styles.stopBtn} onPress={() => stop("user")}>
+                <Feather name="square" size={16} color={colors.onSurface} />
+                <Text style={styles.stopText}>Stop</Text>
+              </Press>
+            </>
+          ) : (
+            <Press testID="brainwaves-play" style={styles.play} onPress={start}>
+              <Feather name="play" size={18} color={colors.onBrandPrimary} />
+              <View style={{ alignItems: "center", flexShrink: 1 }}>
+                <Text style={styles.playText}>{isSubscribed ? `Play ${wave.name}` : "Play 60-sec preview"}</Text>
+                <Text style={styles.playSub} testID="brainwaves-status" numberOfLines={1}>
+                  {`${BEDS.find((x) => x.id === bed)?.label}${isSubscribed ? ` · ${timer ? `${timer} min` : "until I stop"}` : ""}`}
+                </Text>
+              </View>
+            </Press>
+          )}
+          {!isSubscribed && !playing ? (
             <Press testID="brainwaves-unlock" style={styles.unlock} onPress={() => (guest ? exitGuest() : router.push("/paywall"))}>
               <Feather name="unlock" size={16} color={colors.onBrandTertiary} />
               <Text style={styles.unlockText}>Unlock</Text>
@@ -362,6 +420,8 @@ const useStyles = makeStyles((c) => ({
   actions: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: spacing.xl },
   play: { flex: 1, height: 56, borderRadius: radius.pill, backgroundColor: c.brandPrimary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
   playGhost: { backgroundColor: c.surfaceTertiary },
+  stopBtn: { flexGrow: 0, flexShrink: 0, minWidth: 96, height: 56, borderRadius: radius.pill, backgroundColor: c.surfaceTertiary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, paddingHorizontal: spacing.lg },
+  stopText: { color: c.onSurface, fontSize: 15, fontWeight: "600" },
   playText: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "600" },
   unlock: { height: 56, paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: c.brandTertiary, flexDirection: "row", alignItems: "center", gap: spacing.xs },
   unlockText: { color: c.onBrandTertiary, fontSize: 15, fontWeight: "600" },

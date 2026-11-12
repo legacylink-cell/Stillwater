@@ -30,6 +30,8 @@ import {
   refreshLockScreen,
   showOnLockScreen,
   stopSoundsSession,
+  getAmbientPlayer,
+  getTonePlayer,
   pauseTone,
   playTone,
   setTone,
@@ -105,6 +107,8 @@ export default function Session() {
     }
   };
   const [spent, setSpent] = useState(0); // seconds elapsed
+  const spentRef = useRef(0);
+  spentRef.current = spent;
   const [done, setDone] = useState<null | { secs: number; ok: boolean; guest?: boolean; earned?: Badge[] }>(null);
   const [voice, setVoice] = useState<"off" | "loading" | "ready" | "error" | "locked" | "consent">(params.scriptId ? "loading" : "off");
   const [muted, setMuted] = useState(false);
@@ -211,15 +215,63 @@ export default function Session() {
   }, [loadVoice, voiceAllowed, subLoading, params.scriptId, prefs.loaded, consent.loaded, consent.granted, script.isLoading]);
 
   // Stretch the session so the narrator always gets to finish.
+  // Also follow the lock screen / Control Center: pausing or playing there pauses or resumes everything.
   useEffect(() => {
     if (voice !== "ready") return;
     const p = getNarrator();
     if (!p) return;
     const sub = p.addListener("playbackStatusUpdate", (s) => {
       if (s.isLoaded && s.duration > 0) setTotal(Math.max(baseTotal, Math.ceil(s.duration) + 5));
+      if (s.didJustFinish) setNarrationDone(true);
+      if (finished.current || s.isBuffering || s.didJustFinish) return;
+      const ended = s.duration > 0 && s.currentTime >= s.duration - 1;
+      if (!s.playing && runningRef.current && !ended) {
+        pauseAmbient();
+        pauseTone();
+        runningRef.current = false;
+        setRunning(false);
+      } else if (s.playing && !runningRef.current) {
+        anchor.current = { at: Date.now(), base: spentRef.current };
+        playAmbient();
+        playTone();
+        runningRef.current = true;
+        setRunning(true);
+      }
     });
     return () => sub.remove();
   }, [voice, baseTotal]);
+
+  // After the voice finishes, the sounds keep playing: hand the lock screen to them and keep mirroring pause/play.
+  const [narrationDone, setNarrationDone] = useState(false);
+  useEffect(() => {
+    if (!narrationDone || finished.current) return;
+    let sub: { remove: () => void } | null = null;
+    // Wait a moment so a just-changed tone/sound has created its player.
+    const t = setTimeout(() => {
+      const p = getTonePlayer() ?? getAmbientPlayer();
+      if (!p) return;
+      showOnLockScreen(p, titleRef.current, sceneRef.current);
+      sub = p.addListener("playbackStatusUpdate", (s) => {
+      if (finished.current || s.isBuffering) return;
+      if (!s.playing && runningRef.current) {
+        pauseAmbient();
+        pauseTone();
+        runningRef.current = false;
+        setRunning(false);
+      } else if (s.playing && !runningRef.current) {
+        anchor.current = { at: Date.now(), base: spentRef.current };
+        playAmbient();
+        playTone();
+        runningRef.current = true;
+        setRunning(true);
+      }
+      });
+    }, 400);
+    return () => {
+      clearTimeout(t);
+      sub?.remove();
+    };
+  }, [narrationDone, tone, ambient]);
 
   const skipVoice = () => {
     voiceReq.current++;
@@ -348,7 +400,7 @@ export default function Session() {
     if (!running) {
       anchor.current = { at: Date.now(), base: spent };
       if (Platform.OS !== "web" && spent === 0) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      if (voice === "ready") {
+      if (voice === "ready" && !narrationDone) {
         getNarrator()?.play();
         refreshLockScreen();
       }
@@ -365,6 +417,7 @@ export default function Session() {
   // Switching voice mid-session: pause and start again from the top with the new guide.
   const restartForNewVoice = () => {
     setRunning(false);
+    setNarrationDone(false);
     pauseAmbient();
     pauseTone();
     setSpent(0);

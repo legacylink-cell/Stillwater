@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only retest of the 3 fixes from iteration 29 + optional edge, in the web preview at 375px (HTMLMediaElement.play hooked; external pause/play run on the <audio> elements). FIX 1 PASS (session, 5-min, rain + theta, narration sped up 8x, ended at 112s): timer kept running after the narration ended; in-app Pause paused everything and froze the timer; Play resumed rain + theta and the timer, and the narrator stayed ended (paused, currentTime 112.46 = duration). FIX 2 PASS (Sounds, premium): paused in-app, tapped bed-rain -> nothing playing, UI still 'Resume Delta' / 'Delta · paused'; Resume -> delta.mp3 + rain.mp3 playing, countdown running. Also after an external pause, tapping bed-pads -> nothing playing, still paused; Resume -> delta + pads. FIX 3 PASS (free test_session_token_123): Unlock shows when idle (102x56), is hidden while playing and paused; Pause/Resume pill is 223px @375 (238px @390) next to Stop 96x56, no overlap; 'Resume Delta' and 'Delta · paused' each fit on one line (scrollWidth = clientWidth); Unlock comes back after Stop. EDGE PASS: after the narration ended, switching to session-tone-alpha and then pausing alpha.mp3 externally paused rain and froze the timer and UI; external play resumed everything. With the tone Off, switching to ambient-ocean and pausing ocean.mp3 externally froze the timer; external play resumed it. REGRESSION PASS: external pause/play of the Sounds tone still mirrors to the bed and UI; session Finish -> '1 mindful minute added to your journey.'. No page errors. No new bugs.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/s30_session_resumed.png", ".screenshots/s30_ext_paused_alpha.png", ".screenshots/s30_sounds_paused_bedrain.png", ".screenshots/s30_free_playing_375.png", ".screenshots/s30_free_paused_375.png", "/app/backend/tests/setup_iter29.sh"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "session.tsx toggle(): narrator play guarded with !narrationDone - verified",
+    "sounds.tsx pickBed(): setAmbient(b, !paused) inside `if (playing)` - verified",
+    "sounds.tsx Unlock rendered only when !isSubscribed && !playing - verified",
+    "session.tsx narrationDone handoff effect now depends on [narrationDone, tone, ambient] with a 400ms delay - verified on tone and ambient changes",
+    "session.tsx is 839 lines (>700) - consider splitting (carried over)"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% - all requested flows passed"},
+  "seed_data_creation": "Created TEST_ user test_lock29_1794454019@example.com (user_26ec6a293699) via setup_iter29.sh (redeemed FAMILY2026) and inserted script TEST_lock29_1. Cleanup: deleted TEST_lock29_1 by id (source script 6a3d17ec... still there), POST /api/auth/delete-account (user, sessions, meditation sessions = 0), promo_redemptions = 0, FAMILY2026 uses = 0. Free user test_session_token_123 only ran a short preview; no sessions were saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use setup_iter29.sh, then set localStorage ai_consent_v1 = JSON.stringify('granted'). session-voice-status is not rendered once the voice is ready. Narrator = the audio element whose src includes '/api/'. Set playbackRate=8 to reach the narration end (~14s). Use 'rain.mp3' when matching rain (plain 'rain' also matches 'brainwaves/').",
+  "rca_of_issue": "N/A - all iteration 29 bugs verified fixed"
+}

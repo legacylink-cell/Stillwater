@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only retest of lock-screen follow-up fixes (web proxy: HTMLMediaElement.play hooked via init script; external pause/play on underlying <audio> elements). SOUNDS premium (TEST_ user + FAMILY2026): play bar shows brainwaves-pause (flex, 223px @375 / 238px @390) with status 'Delta · 29:58 left' + brainwaves-stop (96x56, no overlap); in-app Pause pauses tone+bed, shows 'Resume Delta' / 'Delta · paused', timer frozen over 5s; Resume continues both + countdown; external pause/play still mirrors (iteration 28 behaviour OK); rapid wave switching (3 rounds x 6 taps, 60ms apart) never flipped UI to paused, only the latest tone + bed playing; Stop after >60s saved ('Saved 1 min of Alpha to your journey.'). FREE (test_session_token_123): Pause/Stop/Unlock render without overlap at 375 and 390 (113/96/102 and 128/96/102 px), but the Pause/Resume pill is cramped (see ui_bugs); 60-sec preview ended at ~70s wall time with ~5s paused excluded, preview notice shown. SESSION (copied cached narration, 5-min, rain, narration sped up 8x): after narration ended the timer kept running; external pause of the theta tone (lock-screen owner) paused rain + timer + UI (frozen 4s), external play resumed all; with tone Off, external pause/play of rain.mp3 mirrored the same way. Voice switch (Shimmer->Ash) reset to 5:00 paused; the old tone no longer drives the session; external pause/play of the new Ash narrator syncs. In-app pause/resume during narration OK; Finish & save -> '1 mindful minute added to your journey.'. No page errors. 2 new bugs: (1) in-app Resume after narration has finished restarts the narration from the beginning; (2) changing sleep-music bed while Sounds is paused starts the new bed playing while the UI still shows paused.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Session play/pause after narration finished", "issue": "When the narration has ended but the session timer is still running (e.g. 5-min session, ~112s voice), tapping in-app Pause then Play restarts the narration from 0:00 (narrator element went from ended@112s to playing@0). Root cause: toggle() in session.tsx (~line 396) always calls getNarrator()?.play() when voice==='ready', and play() on an ended player restarts it. Fix: skip the narrator play when narrationDone is true (e.g. `if (voice === 'ready' && !narrationDone)`), and likewise in the narrationDone listener path nothing should call the narrator.", "testID": "session-play-pause-button", "priority": "HIGH"},
+      {"component": "Sounds bed chips while paused", "issue": "If the Sounds session is paused (in-app or lock screen) and the user taps another sleep-music chip (e.g. Rain), pickBed calls setAmbient(b, true) so the new bed starts playing while the tone stays paused and the UI still shows 'Resume Delta' / 'Delta · paused'. Verified: playing elements after tap = ['rain.mp3'] only. Fix: in pickBed use setAmbient(b, playing && !paused). (Note: switching a wave while paused starts the new tone and the listener un-pauses everything, which is consistent.)", "testID": "bed-rain", "priority": "MEDIUM"},
+      {"component": "Sounds play bar - free user", "issue": "With Pause + Stop(96 min) + Unlock on one row the Pause/Resume pill is only 113px wide @375 (128px @390). Paused: 'Resume Delta' wraps to 2 lines, the play icon sits on the pill's left edge and 'Delta · paused' runs to the rounded edge; playing: 'Delta · 0:58 left' touches the right edge of the pill. No overlap between buttons. Suggest: label 'Resume' only (wave already in status), drop the icon when narrow, or make Unlock icon-only / move it to the notice row for free users.", "testID": "brainwaves-resume", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/s29_playing_375.png", ".screenshots/s29_paused_375.png", ".screenshots/s29_paused_390.png", ".screenshots/s29_free_paused_375.png", ".screenshots/s29_free_paused_390.png", ".screenshots/s29_session_ext_paused_after_narr.png", "/app/backend/tests/setup_iter29.sh"],
+  "action_items": [
+    "session.tsx toggle(): do not call getNarrator()?.play() after the narration has finished (guard with narrationDone) - currently in-app resume replays the whole narration",
+    "sounds.tsx pickBed(): pass `playing && !paused` to setAmbient so changing the bed while paused doesn't start audio",
+    "Optional: tighten free-user play bar (Resume label wraps to 2 lines in a 113px pill at 375px)",
+    "Optional edge: session.tsx narrationDone effect depends only on [narrationDone] - if the user changes the tone/soundscape after the narration ended, the listener stays on the released player and the new player is not put on the lock screen (lock-screen pause stops working again). Add tone/ambient to deps or re-run handoff in chooseTone/chooseAmbient."
+  ],
+  "critical_code_review_comments": [
+    "audio.ts setTone: listener now guarded with `tonePlayer === me` - verified no false pause during rapid wave switching on web",
+    "sounds.tsx stopBtn uses flexGrow:0/flexShrink:0/minWidth:96 - verified 96x56 at both widths, no overlap",
+    "session.tsx narrationDone handoff: getTonePlayer() ?? getAmbientPlayer() captured once; see edge case in action items",
+    "session.tsx is 832 lines (>700) - consider splitting"
+  ],
+  "updated_files": ["/app/backend/tests/setup_iter29.sh (new test setup helper)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "90% - all requested flows pass; 2 new functional bugs (narration replay on resume after end, bed switch while paused) + 1 cosmetic"},
+  "seed_data_creation": "Created TEST_ user test_lock29_1794453268@example.com (user_d9409577cd21), redeemed FAMILY2026, inserted script TEST_lock29_1 reusing cached audio ids of user_test0001's script 6a3d17ec.... Cleanup done: deleted TEST_lock29_1 by id first (shared GridFS audio verified intact), POST /api/auth/delete-account for the TEST user (user, sessions removed), promo_redemptions for that user = 0, FAMILY2026 uses = 0. No changes to seeded users (free user test_session_token_123 only ran a preview, nothing saved).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use setup_iter29.sh for a premium TEST_ user + script copy. Speed narration with element.playbackRate=8 to reach the narration end in ~14s. CAUTION: filtering audio by src.includes('rain') also matches 'brainwaves/' paths - use 'rain.mp3'. Glyphs: 61886=play, 61874=pause. Session 'Finish & save' only renders when paused and spent>=30s.",
+  "rca_of_issue": "Narration replay: toggle() resumes via getNarrator()?.play(); after didJustFinish the web/iOS player is at end and play() restarts from 0. Bed-while-paused: pickBed keys off `playing` only, ignoring `paused`."
+}
