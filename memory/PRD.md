@@ -131,3 +131,7 @@
 - Jun 2026 v5: ElevenLabs ONLY for narration (no OpenAI fallback; failures → 502, nothing cached). Global ELEVEN_SEM(3). Log "narration elevenlabs voice=… chars=…".
 - Voices split: meditation guides natasha/charlotte/trinity (prefs.voice), Kids storytellers mira/leona (prefs.kidsVoice, default mira). /voices screen has two sections; VoiceChip/VoiceList take kids prop.
 - Rain/ocean now ElevenLabs Sound Effects (real-sounding), piano/pads/lullaby ElevenLabs Music. Story guides and places rotate separately.
+- Owner dashboard (/admin-promo): Voice usage card (GET /api/admin/voice-usage → ElevenLabs subscription used/limit/reset + narrations this cycle from db.audio_log). Guard: non-admin new narrations return 503 when remaining - chars < ELEVEN_RESERVE_PCT (default 5%) of limit; admin never limited.
+- Sleep now: Sounds hero button + Today quick action (/sounds?sleep=1&t=…) → Delta + soft pads, 30-min fade (free: 60s preview).
+- Story series: generate body continue_from (kids) → same character/world, new adventure, "Chapter N:" title; scripts.series_id/chapter. "Next chapter" under Kids favourites and on kids session complete screen; banner on /generate.
+- Iter 35 fixes: sleep "Sweet dreams" screen has Next chapter (white on navy); 503 voice-reserve message shown, Retry hidden; next chapter keeps mood/duration and survives AI consent; server continues from newest chapter in series and enforces "Chapter N:" prefix; Today quick actions stacked icon+label.

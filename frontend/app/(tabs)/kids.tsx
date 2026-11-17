@@ -108,7 +108,8 @@ export default function Kids() {
             {favs.data && favs.data.length > 0 ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.xl }} contentContainerStyle={styles.favRow}>
                 {favs.data.map((s) => (
-                  <Press key={s.id} testID={`kids-favorite-${s.id}`} style={styles.fav} onPress={() => router.push(storySessionHref(s))}>
+                  <View key={s.id} style={{ gap: spacing.xs }}>
+                  <Press testID={`kids-favorite-${s.id}`} style={styles.fav} onPress={() => router.push(storySessionHref(s))}>
                     <Image source={kidsScene(s.mood)} style={StyleSheet.absoluteFill} contentFit="cover" />
                     <LinearGradient colors={["transparent", "rgba(20,24,60,0.78)"]} locations={[0.25, 1]} style={StyleSheet.absoluteFill} />
                     <View style={styles.favHeart}>
@@ -116,8 +117,17 @@ export default function Kids() {
                     </View>
                     <View style={{ flex: 1 }} />
                     <Text style={styles.favTitle} numberOfLines={2}>{s.title}</Text>
-                    <Text style={styles.favSub}>{s.duration_min} min · {s.mood}</Text>
+                    <Text style={styles.favSub}>{s.chapter ? `Chapter ${s.chapter} · ` : ""}{s.duration_min} min</Text>
                   </Press>
+                  <Press
+                    testID={`kids-next-chapter-${s.id}`}
+                    style={styles.nextChapter}
+                    onPress={() => router.push({ pathname: "/generate", params: { audience: "kids", mood: s.mood, continue: s.id, ctitle: s.title, minutes: String(s.duration_min) } })}
+                  >
+                    <Feather name="book-open" size={14} color={colors.brandPrimary} />
+                    <Text style={styles.nextChapterText}>Next chapter</Text>
+                  </Press>
+                  </View>
                 ))}
               </ScrollView>
             ) : (
@@ -204,6 +214,8 @@ const useStyles = makeStyles((c) => ({
   favHeart: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.85)", alignItems: "center", justifyContent: "center" },
   favTitle: { fontFamily: fonts.kids, fontSize: 17, color: "#FFFFFF" },
   favSub: { fontSize: 12, color: "#FFFFFF", opacity: 0.85, textTransform: "capitalize" },
+  nextChapter: { height: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
+  nextChapterText: { fontSize: 13, fontWeight: "600", color: c.brandPrimary },
   favEmpty: { fontFamily: fonts.kids, fontSize: 15, color: c.muted, lineHeight: 21 },
   gameGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   gameWide: { width: "100%" },

@@ -172,7 +172,7 @@ export default function Profile() {
         ) : null}
         {user?.is_admin ? (
           <Press testID="profile-admin-promo-row" style={styles.manageLink} onPress={() => router.push("/admin-promo")}>
-            <Text style={styles.manageText}>Promo code dashboard</Text>
+            <Text style={styles.manageText}>Owner dashboard: codes & voice usage</Text>
           </Press>
         ) : null}
         {isSubscribed && usage.data ? (

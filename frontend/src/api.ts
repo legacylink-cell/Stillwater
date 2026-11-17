@@ -71,6 +71,8 @@ export type Stats = {
 };
 export type Script = {
   id: string;
+  series_id?: string | null;
+  chapter?: number | null;
   mood: string;
   duration_min: number;
   title: string;
@@ -92,7 +94,7 @@ export class LimitError extends Error {
 }
 
 export async function streamMeditation(
-  body: { mood: string; duration_min: number; note?: string; audience?: "adult" | "kids"; free_try?: boolean },
+  body: { mood: string; duration_min: number; note?: string; audience?: "adult" | "kids"; free_try?: boolean; continue_from?: string },
   onDelta: (text: string) => void,
 ): Promise<Script> {
   const res = await expoFetch(`${API_URL}/meditations/generate`, {

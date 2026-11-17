@@ -175,6 +175,7 @@ export default function Session() {
   });
   const isFav = favorite.isPending ? !!favorite.variables : !!script.data?.favorite;
 
+  const [voiceMsg, setVoiceMsg] = useState<string | null>(null);
   const sceneRef = useRef<number>(0);
   sceneRef.current = kids ? kidsScene(params.mood) : ambientScene(ambient);
 
@@ -191,6 +192,8 @@ export default function Session() {
       setVoice("ready");
     } catch (e) {
       console.warn("[narration] failed to prepare voice", e);
+      const msg = e instanceof Error ? e.message : "";
+      setVoiceMsg(/resting/i.test(msg) ? msg : null); // monthly voice reserve reached: retrying won't help
       if (req === voiceReq.current) setVoice("error");
     }
   }, [params.scriptId, prefs.voice, prefs.kidsVoice, kids]);
@@ -470,6 +473,19 @@ export default function Session() {
               <Text style={styles.sleepGhostText}>Stop the lullaby now</Text>
             </Press>
           ) : null}
+          {params.scriptId && script.data ? (
+            <Press
+              testID="session-next-chapter-button"
+              style={[styles.secondaryBtn, { borderColor: "rgba(255,255,255,0.6)" }]}
+              onPress={() => {
+                stopAmbient();
+                router.replace({ pathname: "/generate", params: { audience: "kids", mood: script.data!.mood, continue: script.data!.id, ctitle: script.data!.title, minutes: String(script.data!.duration_min) } });
+              }}
+            >
+              <Feather name="book-open" size={16} color="#FFFFFF" />
+              <Text style={[styles.secondaryBtnText, { color: "#FFFFFF" }]}>Write the next chapter</Text>
+            </Press>
+          ) : null}
           <Press testID="session-done-button" style={styles.sleepPrimary} onPress={leave}>
             <Text style={styles.sleepPrimaryText}>Done</Text>
           </Press>
@@ -493,6 +509,18 @@ export default function Session() {
                 : "Your session finished, but we couldn't save it. Check your connection."}
           </Text>
           <BadgeCelebration badges={done.earned ?? []} />
+          {kids && params.scriptId && script.data ? (
+            <Press
+              testID="session-next-chapter-button"
+              style={styles.secondaryBtn}
+              onPress={() =>
+                router.replace({ pathname: "/generate", params: { audience: "kids", mood: script.data!.mood, continue: script.data!.id, ctitle: script.data!.title, minutes: String(script.data!.duration_min) } })
+              }
+            >
+              <Feather name="book-open" size={16} color={colors.brandPrimary} />
+              <Text style={styles.secondaryBtnText}>Next chapter</Text>
+            </Press>
+          ) : null}
           <Press testID="session-done-button" style={styles.primary} onPress={leave}>
             <Text style={styles.primaryText}>Return</Text>
           </Press>
@@ -583,10 +611,12 @@ export default function Session() {
           ) : (
             <>
               <Feather name="alert-circle" size={16} color={colors.error} />
-              <Text style={styles.voiceText}>{"Couldn't load the voice."}</Text>
-              <Press testID="session-voice-retry-button" onPress={loadVoice} style={styles.voiceAction}>
-                <Text style={styles.voiceActionText}>Retry</Text>
-              </Press>
+              <Text style={styles.voiceText} testID="session-voice-error-text">{voiceMsg ?? "Couldn't load the voice."}</Text>
+              {!voiceMsg ? (
+                <Press testID="session-voice-retry-button" onPress={loadVoice} style={styles.voiceAction}>
+                  <Text style={styles.voiceActionText}>Retry</Text>
+                </Press>
+              ) : null}
               <Press testID="session-voice-continue-silent" onPress={skipVoice} style={styles.voiceAction}>
                 <Text style={styles.voiceActionText}>Read silently</Text>
               </Press>
@@ -783,6 +813,8 @@ const useStyles = makeStyles((c) => ({
   },
   ambChipActive: { backgroundColor: c.surfaceInverse, borderColor: c.surfaceInverse },
   ambText: { fontSize: 13, fontWeight: "600", color: c.onSurfaceSecondary },
+  secondaryBtn: { height: 48, paddingHorizontal: spacing.xl, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.md },
+  secondaryBtnText: { fontSize: 15, fontWeight: "600", color: c.brandPrimary },
   toneLabel: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingRight: spacing.xs },
   toneLabelText: { fontSize: 13, fontWeight: "700", color: c.brandPrimary },
   volRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xl, height: 44 },

@@ -129,14 +129,18 @@ export default function Home() {
 
         <Animated.View entering={FadeInDown.delay(220).duration(500)} style={styles.pad}>
           <View style={styles.quickActions}>
+            <Press testID="home-sleep-now-button" style={styles.qa} onPress={() => router.push({ pathname: "/sounds", params: { sleep: "1", t: String(Date.now()) } })}>
+              <Feather name="moon" size={18} color={colors.brandPrimary} />
+              <Text style={styles.qaText}>Sleep now</Text>
+            </Press>
             <Press testID="home-calm-now-button" style={styles.qa} onPress={() => router.push("/calm-now")}>
               <Feather name="wind" size={18} color={colors.brandPrimary} />
-              <Text style={styles.qaText}>Meltdown? Calm now</Text>
+              <Text style={styles.qaText}>Calm now</Text>
             </Press>
             {!guest ? (
               <Press testID="home-checkin-button" style={styles.qa} onPress={() => router.push("/checkin")}>
                 <Feather name="message-circle" size={18} color={colors.brandPrimary} />
-                <Text style={styles.qaText}>How are you, really?</Text>
+                <Text style={styles.qaText}>Check in</Text>
               </Press>
             ) : null}
           </View>
@@ -243,7 +247,7 @@ const useStyles = makeStyles((c) => ({
   heroCtaText: { color: c.onSurface, fontWeight: "600", fontSize: 15 },
   heroFree: { color: c.onSurfaceInverse, fontSize: 13, fontWeight: "600", marginTop: spacing.sm, opacity: 0.9 },
   quickActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing["2xl"] },
-  qa: { flex: 1, minHeight: 56, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
+  qa: { flex: 1, minHeight: 64, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: spacing.xs, paddingVertical: spacing.sm, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border },
   qaText: { flex: 1, fontSize: 14, fontWeight: "600", color: c.onSurface },
   section: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface, marginTop: spacing["2xl"], marginBottom: spacing.md },
   quickRow: { paddingHorizontal: spacing.xl, gap: spacing.md },

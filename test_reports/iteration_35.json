@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 35 retested the iteration 34 issues using a new TEST_ non-admin premium user (FAMILY2026) and a copied kids parent script (3 min, no brief). Budget used: 2 LLM generations and 0 ElevenLabs narrations. In the browser, audio POST was mocked to 502 for the normal-failure case. The 503 case used the real backend with ELEVEN_RESERVE_PCT=99.9. PASS: (1) A kids story finishing with the lullaby shows the 'Sweet dreams' sleep-timer-screen with session-next-chapter-button 'Next chapter tomorrow' (48px tall). Tapping it pauses lullaby.mp3 (paused=true, src cleared) and replaces to /generate. The URL has continue, ctitle, mood=bedtime and minutes=3, the banner shows, 'Bedtime' is preselected (case-insensitive fix works) and '3 min' is selected. (2) With ambient=off, the kids complete screen's 'Next chapter' passes minutes=3, and the banner, mood and duration are preselected. The Kids tab favourites 'Next chapter' also does this. (3) Voice guard: the API returns 503 with the 'voices are resting' detail and audio_log does not change. In the UI, session-voice-error-text shows the full server text, session-voice-retry-button is hidden and 'Read silently' stays. With the mocked 502, the UI shows 'Couldn't load the voice.' plus Retry. (4) Consent redirect: after clearing ai_consent_v2, Kids Next chapter went to /ai-consent?next=... with all params kept. Tapping Allow landed on /generate with the banner, Bedtime and 3 min. Create story POSTed continue_from and produced 'Chapter 2: The Sleepy Star Pond', which continues the story (Maya and Lulu, with a memory of the honey flower). (5) A chapter made from a parent with no brief has no 'brief' field in Mongo. series_id and chapter=2 are correct, and the title starts with 'Chapter 2:' (2/2). The server-side prefix fallback is checked by code review only, since the model can't be made to omit it. FAIL: Today quick actions at 375px still wrap. Each button is about 104px wide but only 52px is left for the label, so 'Sleep now', 'Calm now' and 'Check in' each break onto 2 lines (label height 32px at 14px font). Cleanup is done: the env line was removed and the backend restarted (.env diff is identical to the backup). The TEST user was deleted via delete-account, which removed scripts, sessions and redemptions. FAMILY2026 uses are back to 0. No /tmp state is left.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/meditations/generate (continue_from)", "issue": "The prefix fallback at server.py:821 checks only title.lower().startswith('chapter'). If the model writes the wrong number ('Chapter 1: ...') or words ('Chapter Two'), it is kept. Use a regex: strip any leading 'Chapter \\S+:' and then prepend f'Chapter {chapter}: '."},
+      {"endpoint": "POST /api/meditations/generate (continue_from)", "issue": "Running continue_from from the same parent twice creates two 'Chapter 2' scripts in the same series (reproduced: 'Lulu's Moon Lantern' and 'The Sleepy Star Pond'). The Kids favourites 'Next chapter' button passes the favourited script's id, usually chapter 1, so each night gives another Chapter 2. Consider resolving continue_from to the latest chapter in the series on the server, or passing the latest chapter id from kids.tsx."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "(tabs)/index.tsx quick actions", "issue": "NOT FIXED at 375px. Each .qa is about 104px wide. paddingHorizontal 12*2 + 18px icon + 8px gap leaves 52px for qaText, so 'Sleep now', 'Calm now' and 'Check in' each wrap to 2 lines ('Sleep / now', 'Check / in'). Suggest a column layout (icon above label, centred), or paddingHorizontal: spacing.sm + gap 6 + fontSize 13 with numberOfLines={1}. Reference: /app/frontend/app/(tabs)/index.tsx:249-251", "testID": "home-sleep-now-button / home-calm-now-button / home-checkin-button", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "session.tsx sleep-timer-screen", "issues": ["'Next chapter tomorrow' uses styles.secondaryBtn/secondaryBtnText: brandPrimary #7D8F7A text on kidsNight #3D4A6D is about 2.5:1 contrast, which fails WCAG AA. The c.border outline is barely visible on navy. Use the night-screen palette instead (e.g. sleepGhostText colour or onKidsSun/white text with a light translucent border). Reference: session.tsx:477-487, 816-817", "The label says 'tomorrow' but tapping it opens the generator now, which may confuse parents. Consider 'Next chapter' or 'Make tomorrow's chapter'."]},
+      {"screen": "session.tsx voice bar (503)", "issues": ["The full 4-line 'voices are resting...' text sits in the pill-shaped voiceBar (77px tall). The text nearly touches the rounded ends, which looks cramped. Use radius.md when voiceMsg is set, or a shorter in-bar message such as 'Voices are resting this month. Read along instead.'"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_series_guard_iter35.py", "/app/backend/tests/setup_iter35.sh", "/app/test_reports/pytest/pytest_iter35_series.xml", "/app/test_reports/pytest/pytest_iter35_guard.xml"],
+  "action_items": [
+    "Fix the Today quick-action label wrapping at 375px (index.tsx:249-251): column layout, or tighter padding/gap plus numberOfLines={1}.",
+    "Raise the contrast of 'Next chapter tomorrow' on the sleep-timer screen (session.tsx:477-487); it is currently about 2.5:1.",
+    "Optional: make the server title prefix fix robust to a wrong chapter number (server.py:821).",
+    "Optional: continue from the latest chapter in the series so repeated taps give Chapter 3, 4, ... instead of duplicate Chapter 2s."
+  ],
+  "critical_code_review_comments": [
+    "server.py:789 copies brief only when the parent has a real 'guide|place' brief, and line 827 stores brief only if it is set. Verified in Mongo.",
+    "generate.tsx:53-57 builds the consent 'next' URL from base + '&...'. This is only correct because continueFrom is always kids, so base already has '?audience=kids'. An adult continueFrom would produce '/generate&continue=...'. Fine today, but fragile.",
+    "generate.tsx:64-67: if the parent's duration_min is not in KIDS_DURATIONS [3,5,8] (e.g. 1-min scripts made via the API), minutes falls back to 5. Acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/test_series_guard_iter35.py (new)", "/app/backend/tests/setup_iter35.sh (new)"],
+  "success_rate": {"backend": "100% (4/4 incl. guard run)", "frontend": "83% (5/6 retest items pass; quick-action wrap still present)"},
+  "seed_data_creation": "TEST user test_iter35_*@example.com, FAMILY2026 redemption, and script TEST_kids35_parent plus 2 generated chapters. All removed via /api/auth/delete-account; FAMILY2026 uses are back to 0. ELEVEN_RESERVE_PCT=99.9 was added temporarily, then removed and the backend restarted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run setup_iter35.sh first (it writes /tmp/iter35_token and /tmp/iter35_uid), then run pytest. Use GUARD_ONLY=1 only while the backend runs with ELEVEN_RESERVE_PCT=99.9. A new user lands on the About onboarding; click 'Skip'. AI consent localStorage key: ai_consent_v2 = JSON.stringify('granted'). Kids sessions only show 'Finish & save' when paused; tapping session-close-button after 30s also finishes. Mock POST **/api/meditations/*/audio* to avoid ElevenLabs usage.",
+  "rca_of_issue": "Quick-action wrap: 3 flex:1 buttons in the 327px content width, each with a row layout (icon + 8px gap + 12px side padding), leave only 52px for the label. 14px semibold 'Sleep now' needs about 66px, so the text wraps."
+}

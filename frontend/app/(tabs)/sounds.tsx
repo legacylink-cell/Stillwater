@@ -56,7 +56,7 @@ export default function Brainwaves() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
-  const params = useLocalSearchParams<{ wave?: string; t?: string }>();
+  const params = useLocalSearchParams<{ wave?: string; t?: string; sleep?: string }>();
   const { height: screenH } = useWindowDimensions();
   const { user, guest, exitGuest } = useAuth();
   const { isSubscribed } = useSubscription();
@@ -181,20 +181,35 @@ export default function Brainwaves() {
     return () => clearInterval(t);
   }, [playing, limit, isSubscribed]);
 
-  const start = async () => {
+  const start = async (w: Wave = wave, b: Ambient = bed) => {
     setNotice(null);
     setElapsed(0);
-    storage.setItem("last_wave", wave.id);
+    storage.setItem("last_wave", w.id);
     startedAt.current = Date.now();
     pausedMs.current = 0;
     setPaused(false);
     setToneLevel(BASE_TONE);
-    await setTone(wave.id, true, `${wave.name} · ${wave.state}`, wave.scene);
-    await setAmbient(bed, true);
+    await setTone(w.id, true, `${w.name} · ${w.state}`, w.scene);
+    await setAmbient(b, true);
     setAmbientLevel(ambientLevelFor(BASE_BED, false));
     setPlaying(true);
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
+
+  // One tap for bedtime: Delta + soft pads, fading out after 30 minutes.
+  const sleepNow = async () => {
+    const delta = waveById("delta")!;
+    if (playingRef.current) await stop("user");
+    setWave(delta);
+    setBed("pads");
+    setTimer(30);
+    await start(delta, "pads");
+  };
+  const sleepRef = useRef(sleepNow);
+  sleepRef.current = sleepNow;
+  useEffect(() => {
+    if (params.sleep) sleepRef.current();
+  }, [params.sleep, params.t]);
 
   const pickWave = (w: Wave) => {
     setWave(w);
@@ -256,7 +271,7 @@ export default function Brainwaves() {
         scrollEventThrottle={32}
         onScroll={(e) => setPastHero(e.nativeEvent.contentOffset.y > 160)}
       >
-        <View style={[styles.hero, { paddingTop: insets.top + spacing.sm, height: (screenH < 760 ? 220 : 280) + insets.top }]}>
+        <View style={[styles.hero, { paddingTop: insets.top + spacing.sm, height: (screenH < 760 ? 280 : 340) + insets.top }]}>
           <Image source={wave.scene} style={StyleSheet.absoluteFill} contentFit="cover" transition={600} />
           <LinearGradient colors={["rgba(20,20,18,0.35)", "rgba(20,20,18,0.15)", colors.surface]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
           <View style={styles.heroTop}>
@@ -266,6 +281,13 @@ export default function Brainwaves() {
               <Text style={styles.phonesText}>Best with headphones</Text>
             </View>
           </View>
+          <Press testID="sounds-sleep-now" style={styles.sleepNow} onPress={sleepNow} accessibilityLabel="Sleep now: Delta with soft pads for 30 minutes">
+            <Feather name="moon" size={18} color={colors.onBrandPrimary} />
+            <View>
+              <Text style={styles.sleepNowText}>Sleep now</Text>
+              <Text style={styles.sleepNowSub}>{isSubscribed ? "Delta + soft pads · fades out in 30 min" : "Delta + soft pads · 60-sec preview"}</Text>
+            </View>
+          </Press>
           <View style={styles.heroBody}>
             <View style={styles.orbWrap}>
               <Animated.View style={[styles.orb, orb]} />
@@ -344,7 +366,7 @@ export default function Brainwaves() {
               </Press>
             </>
           ) : (
-            <Press testID="brainwaves-play" style={styles.play} onPress={start}>
+            <Press testID="brainwaves-play" style={styles.play} onPress={() => start()}>
               <Feather name="play" size={18} color={colors.onBrandPrimary} />
               <View style={{ alignItems: "center", flexShrink: 1 }}>
                 <Text style={styles.playText}>{isSubscribed ? `Play ${wave.name}` : "Play 60-sec preview"}</Text>
@@ -370,6 +392,9 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   hero: { height: 280, paddingHorizontal: spacing.lg, justifyContent: "space-between", paddingBottom: spacing.lg },
   heroTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  sleepNow: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 52, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: c.brandPrimary },
+  sleepNowText: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "700" },
+  sleepNowSub: { color: c.onBrandPrimary, fontSize: 12, opacity: 0.9 },
   tabTitle: { fontFamily: fonts.display, fontSize: 30, color: c.onSurfaceInverse },
   phones: { flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: "rgba(20,20,18,0.35)", borderRadius: radius.pill, paddingHorizontal: spacing.md, height: 32 },
   phonesText: { color: c.onSurfaceInverse, fontSize: 12, fontWeight: "600" },

@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 34 tested Voice Usage Guard, Bedtime Sleep Mix and Kids Story Series. Backend: 9/9 pytest pass, plus a manual guard check. GET /api/admin/voice-usage returns {used:9693, limit:131000, tier:'creator', resets_at, reserve_pct:5.0, narrations_this_cycle:0} for the admin, 403 for a non-admin and for a password user, and 401 without auth. /auth/me is_admin is correct. With ELEVEN_RESERVE_PCT=99.9, a non-admin premium TEST_ user's narration POST returned 503 with the friendly detail; GET audio returned 404, no audio_* fields were written and audio_log stayed at 0. The env line was removed afterwards. Story series: continue_from the parent gave chapter 2 'Chapter 2: Lulu's Moon Lantern' with series_id=parent. Chapter 3 made from chapter 2 kept series_id ('Chapter 3: Lulu and the Sleepy Stars'). Character continuity was good: Maya and Lulu, with a memory of the earlier chapter. continue_from another user's script was ignored, giving a normal story with series_id/chapter null. Frontend (375x667): the Today 'Sleep now' quick action opens /sounds?sleep=1. Premium shows Delta, Soft pads, 30 min and 'Delta · 29:59 left'. Re-tapping while playing restarts cleanly at 30:00. A free user gets '60-sec preview' and '0:57 left' with timer chips hidden. The Owner dashboard voice card renders bar and text. The Profile row shows only for admin; a non-admin sees the denied screen. Kids favourites 'Next chapter' (44px) opens /generate with the banner. The kids complete screen 'Next chapter' button works, but ONLY when the lullaby is off (see issues). 3 LLM generations and 0 ElevenLabs narrations were used.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/meditations/generate (continue_from)", "issue": "The 'Chapter N: ' title prefix relies only on the LLM following the prompt. It worked 2/2, but the server should enforce it: if not title.startswith(f'Chapter {chapter}:') then prepend it."},
+      {"endpoint": "POST /api/meditations/generate (continue_from)", "issue": "When the parent has no brief, the chapter stores brief='|' (empty guide/place). Harmless but noisy. Only copy brief when the parent has one."},
+      {"endpoint": "GET /api/admin/voice-usage", "issue": "narrations_this_cycle counts db.audio_log, which only exists since this feature. Earlier narrations this cycle aren't counted (shows 0). 'since' = resets_at - 30 days is an approximation."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "session.tsx kids completion", "issue": "The 'Next chapter' button is only on session-complete-screen. Kids sessions default to ambient=lullaby, so finish() calls keepLullaby → startSleep, and the 'Sweet dreams' sleep-timer-screen (session.tsx:439-480) renders instead, with NO Next chapter button. Verified: with lullaby the button count is 0; with Silence it is 1. Add the button to the sleep-timer screen too.", "testID": "session-next-chapter-button", "priority": "MEDIUM"},
+      {"component": "generate.tsx mood preselect", "issue": "kids.tsx and session.tsx pass mood=s.mood, which is lowercase ('bedtime'). KIDS_MOODS are capitalised ('Bedtime'), so moods.includes(moodParam) fails and no mood is preselected on the next-chapter form (verified). Match case-insensitively. Duration also defaults to 5 min instead of the parent's duration.", "testID": "mood-bedtime", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Voice guard 503 in session", "issue": "When narration returns 503 ('voices are resting...'), session.tsx loadVoice catch sets voice='error'. The user sees the generic 'Couldn't load the voice.' plus Retry (which will just 503 again), not the friendly detail. Verified with a 503 response. Show the server detail or a dedicated 'resting' state for 503 and hide Retry.", "affected_testIDs": ["session-voice-status", "session-voice-retry-button"]},
+      {"flow": "Next chapter without AI consent", "issue": "generate.tsx:52 redirects to /ai-consent with next='/generate?audience=kids', dropping the continue/ctitle/mood params. After consent, the chapter context is lost and a normal story would be created.", "affected_testIDs": ["generate-next-chapter-banner"]}
+    ],
+    "design_issues": [
+      {"screen": "Today (index.tsx) quick actions at 375px", "issues": ["Tiles are ~104px wide x 66px tall. 'How are you, really?' wraps to 4 lines (64px of text in a 66px tile), so it is cramped with almost no vertical padding. 'Meltdown? Calm now' is 2 lines. Consider shorter labels ('Check in'), smaller text, or letting the tile height grow."]},
+      {"screen": "Owner dashboard voice card", "issues": ["'about N more 5-min narrations' uses the full remaining characters and ignores the 5% user reserve. Minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_voice_guard_series_iter34.py", "/app/backend/tests/setup_iter34.sh", "/app/test_reports/pytest/iter34.xml"],
+  "action_items": [
+    "session.tsx: show 'Next chapter' on the kids 'Sweet dreams' sleep-timer screen too (the default lullaby path currently never shows it)",
+    "session.tsx: handle a 503 from POST /meditations/{id}/audio with the friendly server detail (no Retry), instead of 'Couldn't load the voice.'",
+    "generate.tsx: preselect mood case-insensitively for the next-chapter flow; keep continue/ctitle/mood params through the /ai-consent redirect",
+    "server.py: enforce the 'Chapter N: ' title prefix server-side; don't store brief='|' when the parent has no brief",
+    "index.tsx: fix cramped quick-action labels at 375px ('How are you, really?' is 4 lines)"
+  ],
+  "critical_code_review_comments": [
+    "voice_budget_ok fails open (allows narration) if ElevenLabs /user/subscription is unreachable. Acceptable, but worth noting.",
+    "The budget check isn't atomic: concurrent narrations can all pass the check and overshoot into the reserve slightly (low risk with a 60s cache refreshed after each narration).",
+    "tts_locks entry is not popped when narrate raises or the 503 is raised (small dict growth; pre-existing pattern).",
+    "Voice samples (/voices/{v}/sample.mp3) bypass the budget guard. They are cached per TTS_VERSION, so this is low risk.",
+    "generate.tsx:98 pre-requests narration right after every generation for subscribers. This burns ElevenLabs characters even if the story is never played. The guard now limits it, but consider deferring."
+  ],
+  "updated_files": ["/app/backend/tests/test_voice_guard_series_iter34.py", "/app/backend/tests/setup_iter34.sh"],
+  "success_rate": {"backend": "100% (9/9 + manual guard 503 check)", "frontend": "~85% (core flows work; next-chapter button missing on the default lullaby completion path; 503 message not surfaced)"},
+  "seed_data_creation": "Temporary: TEST admin user_TEST_admin34 (test_admin@example.com + apple_sub) with token TEST_admin34_token; TEST premium user test_iter34_*@example.com (FAMILY2026); kids script TEST_kids34_parent; 3 generated scripts; 2 med_sessions. ALL deleted by id; FAMILY2026 uses restored to 0; ADMIN_EMAILS and ELEVEN_RESERVE_PCT lines removed from backend/.env; backend restarted (200).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin setup: bash tests/setup_iter34.sh after appending ADMIN_EMAILS=test_admin@example.com to backend/.env, then restart (the script also creates a premium TEST user; set users.about to skip onboarding). The guard can be tested free with ELEVEN_RESERVE_PCT=99.9. In UI tests, fake POST /api/meditations/*/audio with page.route to avoid burning ElevenLabs characters. A kids session needs the play button tapped; Silence ambient → session-complete-screen, default lullaby → sleep-timer-screen.",
+  "rca_of_issue": "Missing Next chapter: session.tsx finish() → keepLullaby (kids && ambient!='off' && secs>=30) → startSleep → render branch `done && kids && (sleep||sleepEnded)` returns sleep-timer-screen before the `if (done)` branch that contains session-next-chapter-button."
+}

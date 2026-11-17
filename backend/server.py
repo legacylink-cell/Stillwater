@@ -149,6 +149,7 @@ class GenerateRequest(BaseModel):
     note: Optional[str] = Field(default=None, max_length=300)
     audience: Audience = "adult"
     free_try: bool = False  # client sets it for non-subscribers; server enforces FREE_TRIES
+    continue_from: Optional[str] = Field(default=None, max_length=64)  # kids story series: write the next chapter
 
 
 FREE_TRIES = 3        # AI meditations a free user can try (lifetime)
@@ -335,6 +336,8 @@ class Script(BaseModel):
     favorite: bool = False
     free_try: bool = False
     created_at: str
+    series_id: Optional[str] = None  # kids story series (id of chapter 1)
+    chapter: Optional[int] = None
 
 
 class FavoriteBody(BaseModel):
@@ -770,12 +773,34 @@ async def generate_script(body: GenerateRequest, request: Request):
     script_id = uuid.uuid4().hex
     kids = body.audience == "kids"
     brief = None
+    series_id: Optional[str] = None
+    chapter: Optional[int] = None
     if kids:
         prompt = f"Story theme / how the child feels: {body.mood}. Duration: {body.duration_min} minutes."
         if body.note:
             prompt += f" The child's name or favourite thing (weave it in gently): {body.note}"
-        extra, brief = await fresh_story_brief(user.user_id)
-        prompt += extra
+        parent = await db.scripts.find_one({"id": body.continue_from, "user_id": user.user_id, "audience": "kids"},
+                                           {"_id": 0}) if body.continue_from else None
+        if parent:
+            series_id = parent.get("series_id") or parent["id"]
+            # Always continue from the newest chapter, so tapping "Next chapter" on chapter 1 again never makes a 2nd "Chapter 2".
+            latest = await db.scripts.find({"user_id": user.user_id, "series_id": series_id}, {"_id": 0}) \
+                .sort("chapter", -1).to_list(1)
+            if latest and (latest[0].get("chapter") or 0) > (parent.get("chapter") or 1):
+                parent = latest[0]
+            chapter = (parent.get("chapter") or 1) + 1
+            earlier = await db.scripts.find({"user_id": user.user_id, "$or": [{"series_id": series_id}, {"id": series_id}]},
+                                            {"_id": 0, "title": 1}).to_list(50)
+            brief = parent.get("brief") if "|" in (parent.get("brief") or "") else None
+            prompt += (f" This is CHAPTER {chapter} of an ongoing bedtime series. Keep the same main character with the same "
+                       f"name, personality and friends, and the same cosy world, but tell a brand-new gentle adventure that "
+                       f"happens tonight (never retell earlier chapters). Mention one small happy memory from the last "
+                       f"chapter in a sentence. Start the title with 'Chapter {chapter}: '. Last chapter was titled "
+                       f"'{parent['title']}' and began: {parent['content'][:700]} Earlier chapter titles: "
+                       + "; ".join(e["title"] for e in earlier) + ".")
+        else:
+            extra, brief = await fresh_story_brief(user.user_id)
+            prompt += extra
     else:
         prompt = f"Mood right now: {body.mood}. Duration: {body.duration_min} minutes."
         if body.note:
@@ -798,10 +823,13 @@ async def generate_script(body: GenerateRequest, request: Request):
             full = "".join(parts).strip()
             lines = full.split("\n", 1)
             title = lines[0].strip()[:80] or f"{body.mood.title()} meditation"
+            if chapter and not title.lower().startswith(f"chapter {chapter}:"):
+                bare = re.sub(r"^chapter[^:]*:\s*", "", title, flags=re.I)
+                title = f"Chapter {chapter}: {bare}"[:80]
             content = lines[1].strip() if len(lines) > 1 else full
             doc = Script(id=script_id, user_id=user.user_id, mood=body.mood, duration_min=body.duration_min,
                          title=title, content=content, audience=body.audience, free_try=free_try,
-                         created_at=now_utc().isoformat())
+                         created_at=now_utc().isoformat(), series_id=series_id, chapter=chapter)
             await db.scripts.insert_one({**doc.model_dump(), **({"brief": brief} if brief else {})})
             yield f"data: {json.dumps({'type': 'done', 'script': doc.model_dump()})}\n\n"
         except Exception as e:  # noqa: BLE001
@@ -1007,11 +1035,57 @@ async def synthesize_eleven(text: str, voice: str, kids: bool) -> bytes:
     return encode_mp3(bytes(pcm))
 
 
+# ---------- Voice usage guard: keep a reserve of the monthly ElevenLabs characters ----------
+ELEVEN_RESERVE_PCT = float(os.environ.get("ELEVEN_RESERVE_PCT", "5"))  # stop new narrations for users below this % left
+_eleven_usage: dict = {"at": 0.0, "data": None}
+
+
+async def eleven_usage(force: bool = False) -> Optional[dict]:
+    if not force and _eleven_usage["data"] and time.monotonic() - _eleven_usage["at"] < 60:
+        return _eleven_usage["data"]
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.get("https://api.elevenlabs.io/v1/user/subscription", headers={"xi-api-key": ELEVEN_KEY})
+        if r.status_code != 200:
+            return _eleven_usage["data"]
+        j = r.json()
+        data = {"used": j.get("character_count", 0), "limit": j.get("character_limit", 0), "tier": j.get("tier"),
+                "resets_at": j.get("next_character_count_reset_unix")}
+        _eleven_usage.update(at=time.monotonic(), data=data)
+        return data
+    except Exception:  # noqa: BLE001
+        return _eleven_usage["data"]
+
+
+async def voice_budget_ok(user: "User", chars: int) -> bool:
+    """Owner always allowed; others stop once this narration would dip into the reserve."""
+    if user.is_admin:
+        return True
+    u = await eleven_usage()
+    if not u or not u["limit"]:
+        return True
+    reserve = u["limit"] * ELEVEN_RESERVE_PCT / 100
+    return u["limit"] - u["used"] - chars >= reserve
+
+
+@api_router.get("/admin/voice-usage")
+async def admin_voice_usage(request: Request):
+    await require_admin(request)
+    u = await eleven_usage(force=True)
+    if not u:
+        raise HTTPException(502, "Couldn't reach ElevenLabs")
+    since = datetime.fromtimestamp(u["resets_at"], timezone.utc) - timedelta(days=30) if u.get("resets_at") else month_start()
+    narrations = await db.audio_log.count_documents({"at": {"$gte": since.isoformat()}})
+    return {**u, "reserve_pct": ELEVEN_RESERVE_PCT, "narrations_this_cycle": narrations}
+
+
 async def narrate(text: str, voice: str, kids: bool = False) -> bytes:
     """Only real ElevenLabs voices. If ElevenLabs fails nothing is saved, so the next play simply tries again."""
     started = time.monotonic()
     audio = await synthesize_eleven(text, voice, kids)
     logger.info("narration elevenlabs voice=%s kids=%s chars=%d secs=%.1f", voice, kids, len(text), time.monotonic() - started)
+    _eleven_usage["at"] = 0.0  # refresh usage on next check
+    await db.audio_log.insert_one({"at": now_utc().isoformat(), "voice": voice, "chars": len(text), "kids": kids})
     return audio
 SAMPLE_TEXT = "Hi... I'm really glad you're here. Let's take one slow breath in together... and gently let it go."
 
@@ -1034,8 +1108,11 @@ async def script_audio(script_id: str, request: Request, voice: VoiceId = "natas
             {"id": script_id}, {"_id": 0, id_field: 1, ver_field: 1, "title": 1, "content": 1, "audience": 1})
         if not doc.get(id_field) or doc.get(ver_field) != TTS_VERSION:
             kids_audio = doc.get("audience") == "kids"
+            tts_text = clean_for_tts(f"{doc['title']}.\n\n{doc['content']}")
+            if not await voice_budget_ok(user, len(tts_text)):
+                raise HTTPException(status_code=503, detail="Our voices are resting for the rest of the month. You can still read along, and voiced replays of saved meditations keep working.")
             try:
-                audio = await narrate(clean_for_tts(f"{doc['title']}.\n\n{doc['content']}"), voice, kids_audio)
+                audio = await narrate(tts_text, voice, kids_audio)
             except Exception:  # noqa: BLE001
                 logger.exception("TTS failed for %s", key)
                 raise HTTPException(status_code=502, detail="Voice generation failed")

@@ -32,7 +32,14 @@ export default function Generate() {
   const freeLeft = usage.data ? Math.max(0, usage.data.free_tries_limit - usage.data.free_tries_used) : null;
   const [limit, setLimit] = useState<{ text: string; status: 402 | 429 } | null>(null);
   const prefs = usePrefs();
-  const { audience, preset, mood: moodParam } = useLocalSearchParams<{ audience?: string; preset?: string; mood?: string }>();
+  const { audience, preset, mood: moodParam, continue: continueFrom, ctitle, minutes: minutesParam } = useLocalSearchParams<{
+    minutes?: string;
+    audience?: string;
+    preset?: string;
+    mood?: string;
+    continue?: string;
+    ctitle?: string;
+  }>();
   const consent = useAiConsent();
   const kids = audience === "kids";
   const bedtime = kids && preset === "bedtime";
@@ -43,14 +50,21 @@ export default function Generate() {
   // Nothing is sent to the AI services until the person has allowed it.
   useEffect(() => {
     if (consent.loaded && !consent.granted) {
-      const next = bedtime ? "/generate?audience=kids&preset=bedtime" : kids ? "/generate?audience=kids" : "/generate";
+      const base = bedtime ? "/generate?audience=kids&preset=bedtime" : kids ? "/generate?audience=kids" : "/generate";
+      // Keep a "next chapter" request through the consent screen.
+      const next = continueFrom
+        ? `${base}&continue=${encodeURIComponent(continueFrom)}&ctitle=${encodeURIComponent(ctitle ?? "")}&mood=${encodeURIComponent(moodParam ?? "")}&minutes=${minutesParam ?? ""}`
+        : base;
       router.replace({ pathname: "/ai-consent", params: { next } });
     }
-  }, [consent.loaded, consent.granted, bedtime, kids, router]);
+  }, [consent.loaded, consent.granted, bedtime, kids, router, continueFrom, ctitle, moodParam, minutesParam]);
   const moods = kids ? KIDS_MOODS : MOODS;
   const durations = kids ? KIDS_DURATIONS : DURATIONS;
-  const [mood, setMood] = useState<string | null>(moods.includes(moodParam ?? "") ? moodParam! : null);
-  const [minutes, setMinutes] = useState(5);
+  const [mood, setMood] = useState<string | null>(moods.find((m) => m.toLowerCase() === (moodParam ?? "").toLowerCase()) ?? null);
+  const [minutes, setMinutes] = useState(() => {
+    const m = Number(minutesParam);
+    return durations.includes(m) ? m : 5;
+  });
   const [note, setNote] = useState("");
   const [moodHint, setMoodHint] = useState(false);
   const formRef = useRef<KeyboardAwareScrollViewRef>(null);
@@ -82,7 +96,7 @@ export default function Generate() {
     setBusy(true);
     try {
       const s = await streamMeditation(
-        { mood: m.toLowerCase(), duration_min: mins, note: n.trim() || undefined, audience: kids ? "kids" : "adult", free_try: freeTry },
+        { mood: m.toLowerCase(), duration_min: mins, note: n.trim() || undefined, audience: kids ? "kids" : "adult", free_try: freeTry, continue_from: continueFrom || undefined },
         (d) => setText((t) => t + d),
       );
       setScript(s);
@@ -179,6 +193,11 @@ export default function Generate() {
               <Text style={styles.noticeText}>
                 {`${freeLeft} of ${usage.data?.free_tries_limit ?? 3} free meditations left, with the calm voice included.`}
               </Text>
+            </View>
+          ) : null}
+          {continueFrom ? (
+            <View style={[styles.pad, styles.chapterBanner]} testID="generate-next-chapter-banner">
+              <Text style={styles.chapterText}>Next chapter of “{ctitle}”. Same friends, a brand-new adventure tonight.</Text>
             </View>
           ) : null}
           <Text style={[styles.label, styles.pad]}>{kids ? "How is your little one feeling?" : "How are you feeling?"}</Text>
@@ -328,6 +347,8 @@ const useStyles = makeStyles((c) => ({
     justifyContent: "center",
   },
   chipActive: { backgroundColor: c.surfaceInverse, borderColor: c.surfaceInverse },
+  chapterBanner: { marginBottom: spacing.md },
+  chapterText: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: c.onSurface, backgroundColor: c.surfaceSecondary, borderRadius: radius.md, padding: spacing.md, overflow: "hidden" },
   chipHint: { borderColor: c.brandPrimary, borderWidth: 2 },
   hint: { fontSize: 13, fontWeight: "700", color: c.onSurface, marginTop: -spacing.sm, marginBottom: spacing.sm },
   chipText: { fontSize: 14, fontWeight: "600", color: c.onSurfaceSecondary },

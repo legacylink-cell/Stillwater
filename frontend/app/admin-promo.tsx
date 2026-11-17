@@ -37,6 +37,11 @@ export default function AdminPromo() {
   const qc = useQueryClient();
   const { user } = useAuth();
   const list = useQuery({ queryKey: ["admin-promo"], queryFn: () => api<PromoCode[]>("/admin/promo"), enabled: !!user?.is_admin });
+  const usage = useQuery({
+    queryKey: ["admin-voice-usage"],
+    queryFn: () => api<{ used: number; limit: number; tier: string; resets_at?: number; reserve_pct: number; narrations_this_cycle: number }>("/admin/voice-usage"),
+    enabled: !!user?.is_admin,
+  });
 
   const [code, setCode] = useState("");
   const [days, setDays] = useState(30);
@@ -82,14 +87,46 @@ export default function AdminPromo() {
         <Press testID="admin-promo-back" style={styles.iconBtn} onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} accessibilityLabel="Back">
           <Feather name="arrow-left" size={22} color={colors.onSurface} />
         </Press>
-        <Text style={styles.title}>Promo codes</Text>
+        <Text style={styles.title}>Owner dashboard</Text>
       </View>
       <KeyboardAwareScrollView
         bottomOffset={40}
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + spacing["2xl"] }]}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => { list.refetch(); }} tintColor={colors.brandPrimary} />}
+        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => { list.refetch(); usage.refetch(); }} tintColor={colors.brandPrimary} />}
       >
+        <View style={styles.card} testID="admin-voice-usage">
+          <Text style={styles.cardTitle}>Voice usage (ElevenLabs)</Text>
+          {usage.data ? (
+            (() => {
+              const u = usage.data;
+              const pct = u.limit ? Math.min(1, u.used / u.limit) : 0;
+              const left = Math.max(0, u.limit - u.used);
+              const low = left <= (u.limit * (u.reserve_pct + 10)) / 100;
+              return (
+                <>
+                  <View style={styles.bar}>
+                    <View style={[styles.barFill, { width: `${pct * 100}%`, backgroundColor: low ? colors.error : colors.brandPrimary }]} />
+                  </View>
+                  <Text style={styles.meta} testID="admin-voice-usage-text">
+                    {u.used.toLocaleString()} of {u.limit.toLocaleString()} characters used ({Math.round(pct * 100)}%) · about {Math.floor(left / 2500)} more 5-min narrations
+                  </Text>
+                  <Text style={styles.meta}>
+                    {u.narrations_this_cycle} new narrations this cycle{u.resets_at ? ` · resets ${fmtDate(new Date(u.resets_at * 1000).toISOString())}` : ""} · {u.tier} plan
+                  </Text>
+                  <Text style={styles.meta}>
+                    New voiced sessions pause for users when {u.reserve_pct}% is left (saved replays keep working). Your account is never limited.
+                  </Text>
+                </>
+              );
+            })()
+          ) : usage.isLoading ? (
+            <ActivityIndicator color={colors.brandPrimary} />
+          ) : (
+            <Text style={styles.err}>{(usage.error as Error | null)?.message ?? "Couldn't load usage."}</Text>
+          )}
+        </View>
+
         <View style={styles.card} testID="admin-promo-form">
           <Text style={styles.cardTitle}>New code</Text>
           <TextInput
@@ -204,6 +241,8 @@ const useStyles = makeStyles((c) => ({
   body: { paddingHorizontal: spacing.xl, gap: spacing.md },
   sub: { fontSize: 15, color: c.onSurfaceSecondary, textAlign: "center" },
   card: { backgroundColor: c.surfaceSecondary, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, padding: spacing.lg, gap: spacing.sm },
+  bar: { height: 10, borderRadius: 5, backgroundColor: c.surfaceTertiary, overflow: "hidden", marginTop: spacing.xs },
+  barFill: { height: 10, borderRadius: 5 },
   cardTitle: { fontSize: 16, fontWeight: "700", color: c.onSurface },
   label: { fontSize: 13, fontWeight: "600", color: c.onSurfaceSecondary, marginTop: spacing.sm },
   input: { height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceTertiary, paddingHorizontal: spacing.md, fontSize: 16, letterSpacing: 1, color: c.onSurfaceTertiary },

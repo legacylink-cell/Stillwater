@@ -1,0 +1,26 @@
+{
+  "summary": "Iteration 36 was the final regression check before publishing. Budget used: 1 LLM generation and 1 ElevenLabs narration (about 2MB mp3). Everything requested PASSED. (1) Today quick actions now fit on one row at 375px (3 buttons of 104x64, labels 22px tall on a single line), at 390px (109px wide) and even at 320px (85px wide). Nothing overflows: the right edge is 351/366/296. (2) Sleep now works from the Today quick action (/sounds?sleep=1&t=...) and from the Sounds hero button. Both start Delta with Soft pads selected. For the free user (user_test0001) the hero reads '60-sec preview' and the status shows 'Delta · 0:59 left'. For a TEST_ premium user (FAMILY2026 promo) the hero reads 'fades out in 30 min' and the status shows '29:57 left'. Stop works. (3) Kids favourites 'Next chapter' (168x44) went to /ai-consent with all params kept, then Allow led to /generate. The banner 'Next chapter of …' showed, and Bedtime and 3 min were preselected. The POST included continue_from. The result was 'Chapter 2: Lulu's Moon Lantern' with no double prefix, series_id and chapter=2 were persisted, and the story continues with the same characters (Maya and Lulu, with a memory of the honey flower). (4) GET /api/admin/voice-usage returns 403 for both seeded tokens and 401 without auth. /admin-promo shows 'This page is only for the Stillwater team.' to non-admins, with no usage text. /auth/me and /usage contain no ElevenLabs fields. (5) Narration POST /meditations/{id}/audio for a non-admin premium user returned 200 in 13s, and the GET mp3 returned 200 audio/mpeg. There was no false 503: ElevenLabs usage is 10,310 of 131,000 (creator tier), far above the 5% reserve. (6) Smoke: the Today, Breathe, Sounds, Kids and Journey tabs render. The paywall shows Monthly $9.99 and Yearly $79.99, Continue, Restore and the promo link. The promo link opens /redeem, and an invalid code shows 'That code isn't valid…'. There were no page errors. Pytest: 14/14 passed. Cleanup: the TEST user was deleted via delete-account (users, scripts, sessions and redemptions are all 0), FAMILY2026 uses are back to 0, and user_test0001 is unchanged (29 scripts, 0 free_try, no promo).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Kids tab", "issues": ["The 'Next chapter' button label is muted grey on a light surface, so it looks disabled (low contrast). Consider using the brand colour for the text or icon.", "When scrolled, the header gradient overlaps the 'Favourite stories' heading (it is partly hidden behind the header)."]},
+      {"screen": "Redeem", "issues": ["The error text is a light pink/red on the cream background, which is borderline contrast (about 3:1). A darker error tone would help."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_regression_iter36.py", "/app/backend/tests/setup_iter36.sh", "/app/test_reports/pytest/pytest_iter36.xml"],
+  "action_items": ["Optional polish: improve contrast of the Kids 'Next chapter' label and the Redeem error text."],
+  "critical_code_review_comments": [
+    "server.py:787-790 now resolves continue_from to the newest chapter in the series, which fixes the duplicate 'Chapter 2' issue from iteration 35. This was verified by code review only, to save LLM quota.",
+    "server.py:826-828 uses a regex to strip any leading 'Chapter …:' before adding the correct prefix, which fixes the iteration 35 minor issue.",
+    "Premium on the web for test_session_token_456 currently shows as NOT subscribed (60-sec preview), because the RevenueCat web Test Store entitlement does not persist in a fresh browser. The credentials file says it is PREMIUM, so use a FAMILY2026 TEST user for premium checks instead."
+  ],
+  "updated_files": ["/app/backend/tests/test_regression_iter36.py", "/app/backend/tests/setup_iter36.sh"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "A temporary TEST user test_iter36_*@example.com was created with FAMILY2026 and a copied kids parent TEST_kids36_parent. Both were fully deleted afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To get a premium non-admin user, run bash /app/backend/tests/setup_iter36.sh (it writes /tmp/iter36_token and /tmp/iter36_uid). New users see an about-me onboarding first, so click [data-testid=about-skip]. Clean up with POST /api/auth/delete-account. The ElevenLabs key is only in the backend process env, not in backend/.env."
+}
