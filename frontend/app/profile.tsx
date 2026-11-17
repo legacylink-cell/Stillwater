@@ -108,7 +108,7 @@ export default function Profile() {
             <Feather name="cpu" size={18} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>AI meditations & voice</Text>
-              <Text style={styles.devSub}>Shares your mood and notes with Anthropic and OpenAI</Text>
+              <Text style={styles.devSub}>Shares your mood and notes with Anthropic and ElevenLabs</Text>
             </View>
             <Switch
               testID="profile-ai-switch"

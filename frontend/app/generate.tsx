@@ -89,7 +89,7 @@ export default function Generate() {
       qc.invalidateQueries({ queryKey: ["usage"] });
       qc.invalidateQueries({ queryKey: ["meditations"] });
       // Start recording the narrator's voice right away so it's ready by the time the session opens.
-      if (isSubscribed || s.free_try) api(`/meditations/${s.id}/audio?voice=${prefs.voice}`, { method: "POST" }).catch(() => {});
+      if (isSubscribed || s.free_try) api(`/meditations/${s.id}/audio?voice=${kids ? prefs.kidsVoice : prefs.voice}`, { method: "POST" }).catch(() => {});
       if (kids && n.trim()) storage.setItem("kids_note", n.trim());
       if (bedtime) setTimeout(() => begin(s, m), 1200);
     } catch (e: any) {
@@ -230,7 +230,7 @@ export default function Generate() {
           {isSubscribed ? (
             <View style={[styles.pad, { marginTop: spacing.xl, alignItems: "flex-start" }]}>
               <Text style={[styles.label, { marginTop: 0 }]}>{kids ? "Who reads the story?" : "Who guides you?"}</Text>
-              <VoiceChip testID="generate-voice-chip" />
+              <VoiceChip testID="generate-voice-chip" kids={kids} />
             </View>
           ) : null}
           {error ? <Text style={[styles.err, styles.pad]} testID="generate-error">{error}</Text> : null}

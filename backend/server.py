@@ -1,6 +1,7 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 import asyncio
+import random
 import re
 import secrets
 import time
@@ -722,6 +723,34 @@ async def personal_context(uid: str) -> str:
             "whole and aware of the present moment): " + " ".join(bits))
 
 
+STORY_GUIDES = ["a sleepy otter", "a kind old owl", "a tiny firefly", "a gentle whale", "a fluffy cloud lamb", "a slow turtle",
+                "a little fox cub", "a snow hare", "a humming bee", "a baby elephant", "a moon moth", "a dreamy koala",
+                "a shy hedgehog", "a lantern-carrying mouse", "a soft-winged dragonfly", "a big friendly bear", "a seahorse",
+                "a paper-boat captain", "a star-collecting squirrel", "a dozy panda", "a cloud whale", "a garden snail"]
+STORY_PLACES = ["a moonlit meadow", "a quiet harbour", "a treehouse in the rain", "a snowy pine forest", "a lavender field",
+                "a coral reef at dusk", "a hot-air balloon above the clouds", "a sleepy desert oasis", "a lighthouse",
+                "a mossy riverbank", "a cottage garden at night", "a mountain lake", "a library of dreams", "a bamboo grove",
+                "a bakery at bedtime", "a sailboat on a calm sea", "a starlit rooftop", "a firefly-lit pond", "an orchard in autumn"]
+
+
+async def fresh_story_brief(uid: str) -> tuple:
+    """Make every story new for this family: avoid their past titles and pick a guide + place they haven't had lately."""
+    past = await db.scripts.find({"user_id": uid, "audience": "kids"}, {"_id": 0, "title": 1, "brief": 1}) \
+        .sort("created_at", -1).to_list(40)
+    recent = [p["brief"].split("|") for p in past if p.get("brief") and "|" in p["brief"]]
+    # Guides and places each rotate on their own: avoid anything used in this family's recent stories.
+    g_used = {r[0] for r in recent[: len(STORY_GUIDES) - 1]}
+    p_used = {r[1] for r in recent[: len(STORY_PLACES) - 1]}
+    guide = random.choice([g for g in STORY_GUIDES if g not in g_used] or STORY_GUIDES)
+    place = random.choice([pl for pl in STORY_PLACES if pl not in p_used] or STORY_PLACES)
+    titles = [p["title"] for p in past if p.get("title")][:30]
+    out = f" This story's guide is {guide} and it takes place in {place}. Invent a brand-new little adventure."
+    if titles:
+        out += (" It must be completely different from these earlier stories (no repeated titles, characters, places or "
+                "plots): " + "; ".join(titles) + ".")
+    return out, f"{guide}|{place}"
+
+
 @api_router.post("/meditations/generate")
 async def generate_script(body: GenerateRequest, request: Request):
     user = await get_current_user(request)
@@ -740,10 +769,13 @@ async def generate_script(body: GenerateRequest, request: Request):
         raise HTTPException(status_code=402, detail="You've used your free meditations. Start Premium to keep creating.")
     script_id = uuid.uuid4().hex
     kids = body.audience == "kids"
+    brief = None
     if kids:
         prompt = f"Story theme / how the child feels: {body.mood}. Duration: {body.duration_min} minutes."
         if body.note:
             prompt += f" The child's name or favourite thing (weave it in gently): {body.note}"
+        extra, brief = await fresh_story_brief(user.user_id)
+        prompt += extra
     else:
         prompt = f"Mood right now: {body.mood}. Duration: {body.duration_min} minutes."
         if body.note:
@@ -770,7 +802,7 @@ async def generate_script(body: GenerateRequest, request: Request):
             doc = Script(id=script_id, user_id=user.user_id, mood=body.mood, duration_min=body.duration_min,
                          title=title, content=content, audience=body.audience, free_try=free_try,
                          created_at=now_utc().isoformat())
-            await db.scripts.insert_one(doc.model_dump())
+            await db.scripts.insert_one({**doc.model_dump(), **({"brief": brief} if brief else {})})
             yield f"data: {json.dumps({'type': 'done', 'script': doc.model_dump()})}\n\n"
         except Exception as e:  # noqa: BLE001
             logger.exception("generation failed")
@@ -827,14 +859,15 @@ async def get_script(script_id: str, request: Request):
     return Script(**doc)
 
 
-# ---------- Voice narration (OpenAI TTS) ----------
+# ---------- Voice narration (ElevenLabs) ----------
 TTS_MODEL = "gpt-4o-mini-tts"
-TTS_VOICE = "shimmer"
-TTS_VERSION = 3  # bump to re-record cached narrations with new voice settings
+TTS_VOICE = "natasha"
+TTS_VERSION = 4  # bump to re-record cached narrations with new voice settings
 TTS_SR = 24000  # OpenAI "pcm" output: 24 kHz, 16-bit, mono
 # Delivery notes for a real person, not a "meditation voice": natural, unperformed, with breath.
 TTS_INSTRUCTIONS = (
     "You are a real woman, an experienced meditation teacher, recording in a quiet room for one listener you care about. "
+    "Keep exactly the same voice, tone and pace from the first word to the last. "
     "Speak naturally, the way you actually talk to a friend who is lying down with their eyes closed: relaxed, warm and "
     "sincere, at a slow, unhurried pace. Let your voice have natural human variation: soft breaths before phrases, a "
     "gentle smile in some words, slight lengthening of calming words like 'slowly', 'soften' and 'rest'. At every '...' "
@@ -842,11 +875,12 @@ TTS_INSTRUCTIONS = (
     "voice assistant; no sing-song rhythm, no rising endings, no emphasis for effect. Just present, kind and human."
 )
 TTS_KIDS_INSTRUCTIONS = (
-    "You are a real mum sitting on the edge of your child's bed at night, reading a bedtime story softly. Speak naturally "
-    "and tenderly, slow and cosy, with quiet warmth and a little wonder in your voice, small natural breaths, and real "
-    "pauses at every '...'. Never sound like a performer, narrator or voice assistant; never loud, bright or excited."
+    "You are a real mum sitting on the edge of your child's bed at night, reading a bedtime story softly. Read with a "
+    "gentle, rhythmic storyteller's cadence, like a lullaby: an even, rocking flow, slightly slower at the end of each "
+    "sentence, a little wonder in your voice, small natural breaths, and real pauses at every '...'. Keep the same calm "
+    "voice and pace from the first word to the last. Never sound like a performer, narrator or voice assistant; never "
+    "loud, bright or excited."
 )
-TTS_FALLBACK = ("tts-1", "shimmer")
 PAUSE_PHRASE, PAUSE_PARAGRAPH, LEAD_IN = 1.2, 3.0, 1.0  # seconds of real silence
 tts_locks: dict = {}
 
@@ -895,21 +929,25 @@ def encode_mp3(pcm: bytes) -> bytes:
 async def synthesize(text: str, instructions: str, voice: str = TTS_VOICE) -> bytes:
     """Record each paragraph in one natural take, then stitch with real silences for a slow, meditative pace."""
     tts = OpenAITextToSpeech(api_key=EMERGENT_LLM_KEY)
+    oa_voice = VOICES[voice]["openai"] if voice in VOICES else voice
     sem = asyncio.Semaphore(5)
     phrases = split_phrases(text)
-    fallback_voice = VOICES[voice]["fallback"]
 
     async def one(phrase: str) -> bytes:
         async with sem:
-            try:
-                return await asyncio.wait_for(
-                    tts.generate_speech(text=phrase, model=TTS_MODEL, voice=voice,
-                                        instructions=f"{instructions} {VOICES[voice]['persona']}", response_format="pcm"), timeout=120)
-            except Exception:  # noqa: BLE001
-                logger.exception("primary TTS failed, using fallback")
-                return await asyncio.wait_for(
-                    tts.generate_speech(text=phrase, model=TTS_FALLBACK[0], voice=fallback_voice,
-                                        speed=0.85, response_format="pcm"), timeout=90)
+            # Same model and voice for every paragraph, so the guide never changes mid-story.
+            # Retry instead of switching to another model; if it still fails the whole narration fails cleanly.
+            last: Exception | None = None
+            for attempt in range(3):
+                try:
+                    return await asyncio.wait_for(
+                        tts.generate_speech(text=phrase, model=TTS_MODEL, voice=oa_voice,
+                                            instructions=f"{instructions} {VOICES[voice]['persona']}", response_format="pcm"), timeout=120)
+                except Exception as e:  # noqa: BLE001
+                    last = e
+                    logger.warning("TTS attempt %s failed: %s", attempt + 1, e)
+                    await asyncio.sleep(1.5 * (attempt + 1))
+            raise last  # type: ignore[misc]
 
     clips = await asyncio.gather(*(one(p) for p, _ in phrases))
     pcm = bytearray(silence(LEAD_IN))
@@ -918,27 +956,72 @@ async def synthesize(text: str, instructions: str, voice: str = TTS_VOICE) -> by
     return encode_mp3(bytes(pcm))
 
 
-# Calm guide voices users can choose from: five women (gpt-4o-mini-tts voices; fallback = tts-1 voice).
+# Calm guide voices: five real-sounding women (ElevenLabs meditation/sleep voices).
+# "openai" is only used if ElevenLabs can't be reached or its monthly quota is used up; then the WHOLE
+# narration uses that one voice, so the guide never changes mid-story.
 VOICES = {
-    "shimmer": {"name": "Lena", "fallback": "shimmer", "persona": "Your voice is soft, light and airy, close and gentle."},
-    "coral": {"name": "Maya", "fallback": "coral", "persona": "Your voice is warm, motherly and full of quiet kindness."},
-    "sage": {"name": "Elise", "fallback": "sage", "persona": "Your voice is calm, grounded and steady, like a wise friend."},
-    "nova": {"name": "Nora", "fallback": "nova", "persona": "Your voice is gentle and bright with a soft, natural smile, never energetic."},
-    "alloy": {"name": "Claire", "fallback": "alloy", "persona": "Your voice is clear, smooth and soothing, low and relaxed."},
+    "natasha": {"name": "Natasha", "el": "Atp5cNFg1Wj5gyKD7HWV", "openai": "coral",
+                "persona": "Your voice is warm, motherly and full of quiet kindness."},
+    "charlotte": {"name": "Charlotte", "el": "uhYnkYTBc711oAY590Ea", "openai": "sage",
+                  "persona": "Your voice is calm, grounded and steady, like a wise friend."},
+    "leona": {"name": "Leona", "el": "9BDgg2Q7WSrW0x8naPLw", "openai": "shimmer",
+              "persona": "Your voice is soft, light and close."},
+    "mira": {"name": "Mira", "el": "DVxf8tkOIac2UAoDXYVS", "openai": "shimmer",
+             "persona": "Your voice is gentle and dreamy, made for bedtime stories."},
+    "trinity": {"name": "Trinity", "el": "2qfp6zPuviqeCOZIE9RZ", "openai": "nova",
+                "persona": "Your voice is slow, low and soothing, made for sleep."},
 }
-VoiceId = Literal["shimmer", "coral", "sage", "nova", "alloy"]
+VoiceId = Literal["natasha", "charlotte", "leona", "mira", "trinity"]
+ELEVEN_KEY = os.environ.get("ELEVENLABS_API_KEY", "")
+ELEVEN_MODEL = "eleven_multilingual_v2"
+ELEVEN_SEM = asyncio.Semaphore(3)
+
+
+async def synthesize_eleven(text: str, voice: str, kids: bool) -> bytes:
+    """Each paragraph is one take; previous/next text is sent so tone and rhythm flow across takes."""
+    phrases = split_phrases(text)
+    texts = [p for p, _ in phrases]
+    settings = {"stability": 0.62 if kids else 0.55, "similarity_boost": 0.8, "style": 0.12,
+                "use_speaker_boost": True, "speed": 0.86 if kids else 0.88}
+    sem = ELEVEN_SEM  # shared by every narration, so the plan's concurrent-request limit isn't exceeded
+    async with httpx.AsyncClient(timeout=120) as client:
+        async def one(i: int) -> bytes:
+            body = {"text": texts[i], "model_id": ELEVEN_MODEL, "voice_settings": settings,
+                    "previous_text": " ".join(texts[max(0, i - 2):i]) or None,
+                    "next_text": " ".join(texts[i + 1:i + 2]) or None}
+            async with sem:
+                for attempt in range(3):
+                    r = await client.post(f"https://api.elevenlabs.io/v1/text-to-speech/{VOICES[voice]['el']}",
+                                          params={"output_format": f"pcm_{TTS_SR}"},
+                                          headers={"xi-api-key": ELEVEN_KEY}, json=body)
+                    if r.status_code == 200:
+                        return r.content
+                    if r.status_code in (401, 402, 403) or "quota" in r.text:
+                        break  # no point retrying: key/quota problem
+                    await asyncio.sleep(1.5 * (attempt + 1))
+                raise RuntimeError(f"ElevenLabs {r.status_code}: {r.text[:200]}")
+        clips = await asyncio.gather(*(one(i) for i in range(len(texts))))
+    pcm = bytearray(silence(LEAD_IN))
+    for clip, (_, pause) in zip(clips, phrases):
+        pcm += clip[: len(clip) - len(clip) % 2] + silence(pause)
+    return encode_mp3(bytes(pcm))
+
+
+async def narrate(text: str, voice: str, kids: bool = False) -> bytes:
+    """Only real ElevenLabs voices. If ElevenLabs fails nothing is saved, so the next play simply tries again."""
+    started = time.monotonic()
+    audio = await synthesize_eleven(text, voice, kids)
+    logger.info("narration elevenlabs voice=%s kids=%s chars=%d secs=%.1f", voice, kids, len(text), time.monotonic() - started)
+    return audio
 SAMPLE_TEXT = "Hi... I'm really glad you're here. Let's take one slow breath in together... and gently let it go."
 
 
 def audio_fields(voice: str) -> tuple:
-    # Shimmer keeps the original field names so existing recordings stay valid.
-    if voice == "shimmer":
-        return "audio_file_id", "audio_version"
     return f"audio_{voice}_id", f"audio_{voice}_version"
 
 
 @api_router.post("/meditations/{script_id}/audio")
-async def script_audio(script_id: str, request: Request, voice: VoiceId = "coral"):
+async def script_audio(script_id: str, request: Request, voice: VoiceId = "natasha"):
     user = await get_current_user(request)
     doc = await db.scripts.find_one({"id": script_id, "user_id": user.user_id}, {"_id": 0})
     if not doc:
@@ -950,9 +1033,9 @@ async def script_audio(script_id: str, request: Request, voice: VoiceId = "coral
         doc = await db.scripts.find_one(
             {"id": script_id}, {"_id": 0, id_field: 1, ver_field: 1, "title": 1, "content": 1, "audience": 1})
         if not doc.get(id_field) or doc.get(ver_field) != TTS_VERSION:
-            instructions = TTS_KIDS_INSTRUCTIONS if doc.get("audience") == "kids" else TTS_INSTRUCTIONS
+            kids_audio = doc.get("audience") == "kids"
             try:
-                audio = await synthesize(clean_for_tts(f"{doc['title']}.\n\n{doc['content']}"), instructions, voice)
+                audio = await narrate(clean_for_tts(f"{doc['title']}.\n\n{doc['content']}"), voice, kids_audio)
             except Exception:  # noqa: BLE001
                 logger.exception("TTS failed for %s", key)
                 raise HTTPException(status_code=502, detail="Voice generation failed")
@@ -969,7 +1052,7 @@ async def script_audio(script_id: str, request: Request, voice: VoiceId = "coral
 
 
 @api_router.get("/audio/{script_id}.mp3")
-async def get_audio(script_id: str, voice: VoiceId = "coral"):
+async def get_audio(script_id: str, voice: VoiceId = "natasha"):
     id_field, _ = audio_fields(voice)
     doc = await db.scripts.find_one({"id": script_id}, {"_id": 0, id_field: 1})
     if not doc or not doc.get(id_field):
@@ -986,7 +1069,7 @@ async def voice_sample(voice: VoiceId):
         doc = await db.voice_samples.find_one({"voice": voice, "version": TTS_VERSION}, {"_id": 0})
         if not doc:
             try:
-                audio = await synthesize(SAMPLE_TEXT, TTS_INSTRUCTIONS, voice)
+                audio = await narrate(SAMPLE_TEXT, voice)
             except Exception:  # noqa: BLE001
                 logger.exception("sample TTS failed for %s", voice)
                 raise HTTPException(status_code=502, detail="Voice sample failed")
@@ -1050,11 +1133,11 @@ LEGAL_PAGES = {
 <li><b>Server logs</b>: like most online services, our servers automatically record technical information when the app connects, such as your IP address, the time of the request and the page or feature requested. We use these logs only to keep the service running, secure and free of abuse, and keep them for a limited time.</li>
 </ul>
 <h2>How we use it</h2>
-<p>We use your data only to run the app: to sign you in, create personalized meditations and bedtime stories, play narration, and show your history. Only after you tap Allow on the in-app AI permission screen, your chosen mood, length and optional note, together with your About me answers and recent check-in moods, are sent to Anthropic (Claude) to write the script, and the script text is sent to OpenAI to create the narration audio. Your name, email and account details are not sent. You can withdraw this permission anytime in Profile → Privacy. We do not sell your data and we do not use it for advertising or tracking.</p>
+<p>We use your data only to run the app: to sign you in, create personalized meditations and bedtime stories, play narration, and show your history. Only after you tap Allow on the in-app AI permission screen, your chosen mood, length and optional note, together with your About me answers and recent check-in moods, are sent to Anthropic (Claude) to write the script, and the script text is sent to ElevenLabs to create the narration audio. Your name, email and account details are not sent. You can withdraw this permission anytime in Profile → Privacy. We do not sell your data and we do not use it for advertising or tracking.</p>
 <h2>Using Stillwater without an account</h2>
 <p>You can try breathing exercises and timers without an account. In that case nothing is stored on our servers.</p>
 <h2>Children</h2>
-<p>The Kids area is meant to be used by a parent or guardian with their child. Children do not create accounts. A parent may optionally enter a child's first name and age (in About me, or in the note when creating a story). Only after the parent taps Allow on the in-app AI permission screen, this may be included in the text sent to Anthropic (Claude) to write meditations and stories, and in the script text sent to OpenAI to voice them. Parents can edit or clear this anytime in Profile → About me, withdraw AI permission in Profile → Privacy, or delete everything with Profile → Delete account.</p>
+<p>The Kids area is meant to be used by a parent or guardian with their child. Children do not create accounts. A parent may optionally enter a child's first name and age (in About me, or in the note when creating a story). Only after the parent taps Allow on the in-app AI permission screen, this may be included in the text sent to Anthropic (Claude) to write meditations and stories, and in the script text sent to ElevenLabs to voice them. Parents can edit or clear this anytime in Profile → About me, withdraw AI permission in Profile → Privacy, or delete everything with Profile → Delete account.</p>
 <h2>Face ID</h2>
 <p>Face ID is handled entirely by your device. We never receive or store biometric data.</p>
 <h2>Keeping and deleting your data</h2>

@@ -10,7 +10,7 @@ import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const POINTS: [string, string, string][] = [
   ["send", "What is sent", "The mood you pick, the length, anything you type in the optional note, your About me answers and recent check-in moods, and the text of each meditation or story to be read aloud."],
-  ["server", "Who receives it", "Anthropic (Claude) writes your meditations and stories. OpenAI turns the text into the narrator's voice."],
+  ["server", "Who receives it", "Anthropic (Claude) writes your meditations and stories. ElevenLabs turns the text into the narrator's voice."],
   ["shield", "What they don't get", "Your name, email or account details. Your data isn't used for ads or tracking."],
 ];
 

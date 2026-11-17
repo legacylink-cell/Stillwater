@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 32 tested the ElevenLabs voices, kids stories not repeating, AI music beds and Calm Now. Backend: 16/16 pytest pass. The 5 new voice samples (natasha/charlotte/leona/mira/trinity) return 200 audio/mpeg from cache. Old ids (coral/shimmer/sage/nova/alloy/onyx) return 422 on both the sample and narration endpoints. A new TEST_ premium user (FAMILY2026) got 3 kids 'sleepy' 3-min stories with 3 different titles and 3 different briefs. Exactly 2 ElevenLabs narrations were made: adult/natasha (190s mp3) and kids/mira (266s mp3), both 200 and both cached on the second call. No 'ElevenLabs narration failed' and no 'TTS attempt' lines in the backend log. Frontend (375x667): the /voices screen and the session sheet show exactly 5 voices with descriptions. Saved 'coral' and 'onyx' prefs both switch to Natasha, and picking a voice is remembered. Sounds tab Soft pads / Piano load pads.mp3 / piano.mp3 (206 audio/mpeg) and play with the Delta tone. The kids session defaults to the Lullaby chip, loads lullaby.mp3 and the cached Mira narration, and the timer counts down after Play; switching to piano/pads mid-session also loads. Calm Now (little) loads little_say/breathe_intro/parent clips and reaches the done screen. No console errors anywhere. Deprecated packages detected: none (expo-audio is used). Voice naturalness and whether piano sounds like piano cannot be judged automatically.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/meditations/{id}/audio (narrate fallback)", "issue": "When ElevenLabs fails (quota used up, 429 too many requests at once, network), the whole narration is made with the OpenAI backup voice and SAVED under TTS_VERSION 4, just like an ElevenLabs result. That listener keeps the robotic-sounding backup voice for this script/voice permanently, even after the quota resets. The same applies to /voices/{v}/sample.mp3. Reference: server.py:1006-1012, 1032-1041, 1066-1075", "priority": "HIGH"},
+      {"endpoint": "ElevenLabs capacity", "issue": "The Creator plan has about 131k characters/month for ALL users (7,448 used now). One 3-min script is about 1.5k characters, and a 10-20 min one is probably 5-10k. Every voice change re-narrates the whole script. MONTHLY_CAP is 30 scripts per user, so one heavy premium user could use up the monthly quota, after which everyone silently gets the backup voice the user complained about. Each narration also sends up to 3 requests at once (Semaphore(3)), so 2 people narrating at the same time can go over the plan's limit on simultaneous requests and get 429s. After 3 quick retries that falls back to OpenAI too. Reference: server.py:982-998", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "logging", "issue": "Once the first LLM call imports LiteLLM, it sets the 'httpx' logger to WARNING (litellm/_logging.py:115). After that, ElevenLabs request/response lines no longer appear in backend logs (confirmed this run: no httpx lines after the backend reloaded and ran a generation). Add an explicit logger.info in narrate() naming the provider (elevenlabs vs openai backup), voice and character count for observability."},
+      {"endpoint": "fresh_story_brief", "issue": "It only skips exact guide|place pairs already used. Places and guides can still repeat back-to-back: 2 of 3 new stories were both in 'a library of dreams' (baby elephant and lantern mouse). Titles were different. Suggest preferring guides and places not used recently, each on its own. Reference: server.py:736-748"},
+      {"endpoint": "kids narration length", "issue": "A 3-min kids story gave a 266s (4:26) narration, while the adult 3-min one gave 190s. The kids speed of 0.86 plus pauses makes it about 45% longer than asked. That may be fine for bedtime, but it doesn't match the chosen duration."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Voices", "issues": ["Voice rows do not expose aria-selected/accessibilityState on web (the attribute is null). Selection only shows through the check-circle icon and border, so screen readers and tests can't read it."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_elevenlabs_kids_iter32.py", "/app/test_reports/pytest/iter32.xml"],
+  "action_items": [
+    "HIGH: Don't save backup (OpenAI) narrations or samples permanently. Save them with a provider flag (e.g. audio_{voice}_provider='openai') and re-record with ElevenLabs on the next request once it's reachable, or don't cache them at all.",
+    "HIGH: Plan for ElevenLabs quota and concurrency. Show/alert on remaining characters (GET /v1/user/subscription), limit voice-switch re-narrations, use backoff on 429 too_many_concurrent_requests (or a global semaphore across all users), and consider a bigger plan.",
+    "Add logger.info in narrate() with provider + voice + chars (LiteLLM hides httpx logs).",
+    "Optional: in fresh_story_brief, rotate guides and places separately so places don't repeat back-to-back.",
+    "Optional: adjust kids story length or speed so a 3-min story is closer to 3 min."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1226 lines (>700). Split TTS/voices, kids-story logic and promo/admin into modules.",
+    "script_audio: tts_locks.pop(key) runs after the lock is released and can remove a lock another waiter is holding (an older race, low impact).",
+    "gen_music_el.py: piano, pads and lullaby are exactly the same size (984,607 bytes) because they are fixed-bitrate files of the same length, but their checksums differ, so they really are different files. rain.mp3/ocean.mp3 were NOT regenerated (dated Oct 15/16) even though the script supports ElevenLabs sound effects for them."
+  ],
+  "updated_files": ["/app/backend/tests/test_elevenlabs_kids_iter32.py (new)"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "100% of tested flows"},
+  "seed_data_creation": "Created test_el32_*@example.com user (FAMILY2026), 4 scripts and 2 narrations. All removed via /api/auth/delete-account; FAMILY2026 uses = 0 confirmed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: EXPO_PUBLIC_BACKEND_URL=... pytest tests/test_elevenlabs_kids_iter32.py. It spends about 3k ElevenLabs characters (2 narrations). Set KEEP_TEST_USER=1 to keep the user for UI tests (token is written to /tmp/iter32_user.json), then delete it with delete-account. Creating files in /app/backend triggers a uvicorn reload. For a UI session test with cached audio, set localStorage listening_prefs to the voice that is already narrated and ai_consent_v1='granted'. Use page.route to block other voice POSTs so no extra characters are spent. The ElevenLabs key can't read history (missing speech_history_read), but GET /v1/user/subscription works.",
+  "rca_of_issue": "Missing ElevenLabs log lines: LiteLLM, loaded when the first meditation is generated, sets the 'httpx' logger to WARNING, so request lines vanish. Narration still used ElevenLabs: narrate() logs an ERROR on any ElevenLabs failure and none appeared."
+}

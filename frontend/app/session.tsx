@@ -183,7 +183,7 @@ export default function Session() {
     const req = ++voiceReq.current;
     setVoice("loading");
     try {
-      const { url } = await api<{ url: string }>(`/meditations/${params.scriptId}/audio?voice=${prefs.voice}`, { method: "POST" });
+      const { url } = await api<{ url: string }>(`/meditations/${params.scriptId}/audio?voice=${kids ? prefs.kidsVoice : prefs.voice}`, { method: "POST" });
       if (req !== voiceReq.current) return;
       await prepareNarration(`${process.env.EXPO_PUBLIC_BACKEND_URL}${url}`);
       // Lock-screen controls (with this meditation's nature scene) keep narration playing with the screen off.
@@ -193,7 +193,7 @@ export default function Session() {
       console.warn("[narration] failed to prepare voice", e);
       if (req === voiceReq.current) setVoice("error");
     }
-  }, [params.scriptId, prefs.voice]);
+  }, [params.scriptId, prefs.voice, prefs.kidsVoice, kids]);
 
   const voiceAllowed = isSubscribed || !!script.data?.free_try;
   // Voice narration is a Premium feature (free tries include it) and sends the script to an AI voice service (needs consent).
@@ -602,7 +602,7 @@ export default function Session() {
         </View>
         {params.scriptId && isSubscribed ? (
           <View style={{ marginTop: spacing.lg }}>
-            <VoiceChip testID="session-voice-chip" onChange={restartForNewVoice} />
+            <VoiceChip testID="session-voice-chip" kids={kids} onChange={restartForNewVoice} />
           </View>
         ) : null}
       </View>

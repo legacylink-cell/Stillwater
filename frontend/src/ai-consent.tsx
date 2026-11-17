@@ -4,7 +4,7 @@ import { storage } from "@/src/utils/storage";
 
 // Apple 5.1.2(i): ask before any personal data is sent to third-party AI. Stored per device.
 type Status = "granted" | "denied" | null;
-const KEY = "ai_consent_v1";
+const KEY = "ai_consent_v2"; // v2: narration moved to ElevenLabs, so everyone is asked again
 
 type Ctx = { status: Status; loaded: boolean; granted: boolean; setConsent: (on: boolean) => void };
 const AiConsentCtx = createContext<Ctx | null>(null);

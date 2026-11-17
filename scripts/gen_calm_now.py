@@ -34,7 +34,7 @@ async def main():
     server.PAUSE_PHRASE, server.PAUSE_PARAGRAPH, server.LEAD_IN = 0.9, 0.9, 0.2
     os.makedirs(OUT, exist_ok=True)
     for name, text in CLIPS.items():
-        mp3 = await server.synthesize(text, INSTR, "shimmer")
+        mp3 = await server.synthesize_eleven(text, "natasha", False)  # same real voice as the app default
         with open(f"{OUT}/{name}.mp3", "wb") as f:
             f.write(mp3)
         secs = len(mp3) * 8 / 64000  # 64 kbps

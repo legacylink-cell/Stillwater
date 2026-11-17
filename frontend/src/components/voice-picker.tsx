@@ -9,17 +9,30 @@ import { playSample, stopSample } from "@/src/audio";
 import { Press } from "@/src/components/press";
 import { usePrefs } from "@/src/prefs";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
-import { VOICES, voiceName, type VoiceId } from "@/src/voices";
+import { voiceName, voicesFor, type VoiceId } from "@/src/voices";
 
-// The five guide voices, each with a short sample. Choosing one saves it for every session.
-export function VoiceList({ onSelect }: { onSelect?: (id: VoiceId) => void }) {
+// Only one sample plays at a time across every list on screen.
+const resetters = new Set<() => void>();
+
+// Guide voices (meditations) or storyteller voices (Kids), each with a short sample. Choosing one saves it.
+export function VoiceList({ onSelect, kids = false }: { onSelect?: (id: VoiceId) => void; kids?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const prefs = usePrefs();
   const [playing, setPlaying] = useState<VoiceId | null>(null);
   const [loadingId, setLoadingId] = useState<VoiceId | null>(null);
 
-  useEffect(() => () => stopSample(), []);
+  useEffect(() => {
+    const reset = () => {
+      setPlaying(null);
+      setLoadingId(null);
+    };
+    resetters.add(reset);
+    return () => {
+      resetters.delete(reset);
+      stopSample();
+    };
+  }, []);
 
   const listen = async (id: VoiceId) => {
     if (playing === id || loadingId === id) {
@@ -28,7 +41,7 @@ export function VoiceList({ onSelect }: { onSelect?: (id: VoiceId) => void }) {
       setLoadingId(null);
       return;
     }
-    setPlaying(null);
+    resetters.forEach((r) => r());
     setLoadingId(id);
     try {
       const p = await playSample(`${API_URL}/voices/${id}/sample.mp3`);
@@ -50,8 +63,8 @@ export function VoiceList({ onSelect }: { onSelect?: (id: VoiceId) => void }) {
 
   return (
     <View style={{ gap: spacing.md }}>
-      {VOICES.map((v, i) => {
-        const selected = prefs.voice === v.id;
+      {voicesFor(kids).map((v, i) => {
+        const selected = (kids ? prefs.kidsVoice : prefs.voice) === v.id;
         return (
           <Animated.View key={v.id} entering={FadeInDown.delay(i * 60).duration(400)}>
             <Press
@@ -61,7 +74,7 @@ export function VoiceList({ onSelect }: { onSelect?: (id: VoiceId) => void }) {
                 stopSample();
                 setPlaying(null);
                 if (onSelect) onSelect(v.id);
-                else prefs.update({ voice: v.id });
+                else prefs.update(kids ? { kidsVoice: v.id } : { voice: v.id });
               }}
               accessibilityState={{ selected }}
             >
@@ -93,7 +106,7 @@ export function VoiceList({ onSelect }: { onSelect?: (id: VoiceId) => void }) {
 }
 
 // Small "Voice: Shimmer" chip that opens the picker in a bottom sheet.
-export function VoiceChip({ onChange, testID = "voice-chip" }: { onChange?: (id: VoiceId) => void; testID?: string }) {
+export function VoiceChip({ onChange, testID = "voice-chip", kids = false }: { onChange?: (id: VoiceId) => void; testID?: string; kids?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -106,8 +119,8 @@ export function VoiceChip({ onChange, testID = "voice-chip" }: { onChange?: (id:
   };
   const choose = (id: VoiceId) => {
     close();
-    if (id === prefs.voice) return;
-    prefs.update({ voice: id });
+    if (id === (kids ? prefs.kidsVoice : prefs.voice)) return;
+    prefs.update(kids ? { kidsVoice: id } : { voice: id });
     onChange?.(id);
   };
 
@@ -115,7 +128,7 @@ export function VoiceChip({ onChange, testID = "voice-chip" }: { onChange?: (id:
     <>
       <Press testID={testID} style={styles.chip} onPress={() => setOpen(true)} accessibilityLabel="Choose guide voice">
         <Feather name="mic" size={14} color={colors.brandPrimary} />
-        <Text style={styles.chipText} testID={`${testID}-value`}>Voice: {voiceName(prefs.voice)}</Text>
+        <Text style={styles.chipText} testID={`${testID}-value`}>{kids ? "Storyteller" : "Voice"}: {voiceName(kids ? prefs.kidsVoice : prefs.voice)}</Text>
         <Feather name="chevron-down" size={14} color={colors.muted} />
       </Press>
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
@@ -125,14 +138,14 @@ export function VoiceChip({ onChange, testID = "voice-chip" }: { onChange?: (id:
           </Press>
           <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]} testID="voice-sheet">
             <View style={styles.sheetTop}>
-              <Text style={styles.sheetTitle}>Choose your guide</Text>
+              <Text style={styles.sheetTitle}>{kids ? "Choose your storyteller" : "Choose your guide"}</Text>
               <Press testID="voice-sheet-close" style={styles.close} onPress={close} accessibilityLabel="Close">
                 <Feather name="x" size={20} color={colors.onSurface} />
               </Press>
             </View>
             <Text style={styles.sheetSub}>Tap play to hear a voice, then tap it to choose.</Text>
             <ScrollView contentContainerStyle={{ paddingTop: spacing.md }}>
-              <VoiceList onSelect={choose} />
+              <VoiceList onSelect={choose} kids={kids} />
             </ScrollView>
           </View>
         </View>
@@ -162,7 +175,7 @@ const useStyles = makeStyles((c) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
-    height: 40,
+    height: 44,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
     borderWidth: 1,

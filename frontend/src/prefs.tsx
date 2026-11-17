@@ -4,8 +4,8 @@ import { storage } from "@/src/utils/storage";
 import { isVoiceId, type VoiceId } from "@/src/voices";
 
 // Listening preferences, remembered on this device for every session.
-export type Prefs = { voice: VoiceId; bgVolume: number; sleepMin: number };
-const DEFAULTS: Prefs = { voice: "coral", bgVolume: 0.4, sleepMin: 15 };
+export type Prefs = { voice: VoiceId; kidsVoice: VoiceId; bgVolume: number; sleepMin: number };
+const DEFAULTS: Prefs = { voice: "natasha", kidsVoice: "mira", bgVolume: 0.4, sleepMin: 15 };
 const KEY = "listening_prefs";
 
 type Ctx = Prefs & { loaded: boolean; update: (patch: Partial<Prefs>) => void };
@@ -21,8 +21,9 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       .then((raw) => {
         if (!raw) return;
         const saved = JSON.parse(raw);
-        // Older builds offered men's voices; move anyone on those to Maya.
+        // Older builds offered men's voices; move anyone on those to Natasha.
         if (!isVoiceId(saved.voice)) saved.voice = DEFAULTS.voice;
+        if (!isVoiceId(saved.kidsVoice, true)) saved.kidsVoice = DEFAULTS.kidsVoice;
         setPrefs({ ...DEFAULTS, ...saved });
       })
       .catch(() => {})

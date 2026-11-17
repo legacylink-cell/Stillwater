@@ -1,0 +1,44 @@
+{
+  "summary": "Iteration 33 tested ElevenLabs-only narration and the split between meditation guides and kids storytellers. Backend: 8/8 real API tests pass. The 5 voice samples come from cache. A 1-min adult script was narrated with charlotte via ElevenLabs (200, 857KB mp3, cached; the second POST is instant). The log shows 'narration elevenlabs voice=charlotte kids=False chars=716 secs=4.9' and no 'TTS attempt' lines. Failure path was checked in-process with an invalid ElevenLabs key: POST /audio returned 502 'Voice generation failed', GET audio returned 404, nothing was written to the script doc, and the OpenAI synthesize() was never called. Two kids stories got different guides and places (cloud lamb|treehouse in the rain, then dozy panda|coral reef at dusk) and different titles. Frontend (375x667): /voices shows 'Meditation guide' (Natasha/Charlotte/Trinity) and 'Kids storyteller' (Mira/Leona). Picks save to voice and kidsVoice separately and persist. Samples return 200 audio/mpeg. The Generate adult chip shows 'Voice: Natasha' with 3 guides in its sheet; the kids chip shows 'Storyteller: Mira' with only Mira/Leona. Migration works: adult 'mira' becomes Natasha, a missing kidsVoice becomes Mira, and kidsVoice 'natasha' becomes Mira. In the adult session, the cached charlotte narration loads and plays. Switching to Trinity resets the timer to 1:00, pauses, and POSTs voice=trinity (502 was simulated, so the Retry/Read silently bar shows). The kids session POSTs voice=leona, then voice=mira after switching. The rain/ocean/pads/piano/lullaby beds all load (206 audio/mpeg) in the session and on the Sounds tab with Delta playing. Bugs: 1) on /voices, the sample play state is stale across the two lists; 2) the privacy/consent text still names OpenAI as the voice provider. Deprecated packages detected: none (expo-audio is used).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/meditations/{id}/audio", "issue": "When narration fails, the HTTPException is raised inside the lock, so tts_locks.pop(key) never runs and the lock entry stays in memory (LOCK_LEFT True after the 502). Same for voice_sample."},
+      {"endpoint": "synthesize_eleven", "issue": "asyncio.gather does not cancel the other paragraph requests when one fails, so ElevenLabs characters are still spent on a narration that is then thrown away. Also, after the last retry the code still sleeps before raising, and a 429 gets only 3 quick tries (1.5s/3s)."},
+      {"endpoint": "server.py dead code", "issue": "The OpenAI synthesize(), the OpenAITextToSpeech import, TTS_MODEL, the per-voice 'openai' mapping, the 'persona'/instructions strings and the comments '# Voice narration (OpenAI TTS)' and '\"openai\" is only used if ElevenLabs can't be reached' (lines 862-973) are now unused or wrong. ELEVEN_KEY = os.environ.get(..., \"\") hides a missing key; it should fail fast."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "VoiceList on /voices (src/components/voice-picker.tsx:19-49)", "issue": "Each of the two lists keeps its own 'playing' state. Play Natasha (guide list), then Leona (kids list): playSample() releases Natasha's player, so her didJustFinish never fires and her row shows the pause icon forever (still stuck after 14s, confirmed). Tapping that stale button stops the other list's sample. Fix: share the playing sample id across lists (e.g. a module-level store in src/audio.ts that playSample/stopSample update), or render both sections from one stateful component.", "testID": "voice-sample-natasha", "priority": "MEDIUM"},
+      {"component": "VoiceChip sheet (voice-picker.tsx:128)", "issue": "The sheet title is always 'Choose your guide', even in kids mode where the chip says 'Storyteller'. It should say 'Choose your storyteller' when kids=true.", "testID": "voice-sheet", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Privacy / AI consent disclosure", "issue": "app/ai-consent.tsx:13 says 'OpenAI turns the text into the narrator's voice', app/profile.tsx:111 says 'Shares your mood and notes with Anthropic and OpenAI', and the backend privacy policy (server.py ~1136/1140) says script text is sent to OpenAI for narration. Narration now goes only to ElevenLabs, so all three must name ElevenLabs (App Store 5.1.2 third-party AI disclosure).", "affected_testIDs": ["ai-consent screen", "profile AI toggle"]}
+    ],
+    "design_issues": [
+      {"screen": "Generate / Session voice chip", "issues": ["The voice chip is 40px tall (voice-picker.tsx:165), below the 44pt minimum touch target."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_elevenlabs_only_iter33.py", "/app/backend/tests/el_fail_helper.txt", "/app/test_reports/pytest/pytest_iter33.xml"],
+  "action_items": [
+    "HIGH: Update the AI disclosure to name ElevenLabs instead of OpenAI for narration in app/ai-consent.tsx:13, app/profile.tsx:111 and the privacy policy HTML in server.py (adult + kids paragraphs). Consider bumping the consent version so users re-consent to the new processor.",
+    "MEDIUM: Fix the stale sample play state across the two VoiceLists on /voices by sharing the current sample id between them.",
+    "LOW: The kids sheet title should read 'Choose your storyteller'. Raise the chip height to 44.",
+    "LOW: Remove the dead OpenAI TTS code and stale comments in server.py. Pop tts_locks in a finally block. Cancel the sibling paragraph tasks when one ElevenLabs request fails, so no characters are wasted."
+  ],
+  "critical_code_review_comments": [
+    "narrate() calls only synthesize_eleven; there is no fallback path. Failures turn into a 502 and nothing is uploaded or cached. Confirmed by running the code with an invalid key.",
+    "fresh_story_brief rotates guides and places independently against the family's recent briefs (up to 21 guides / 18 places). Verified with 2 generations.",
+    "The backend accepts any of the 5 voices for any audience (e.g. kids + natasha). That's fine, but the client is the only thing enforcing the split.",
+    "Old errors in backend.err.log: get_script raised a Script ValidationError (audience=None) at the old line 827. They're from an earlier code version, but Script.audience: str would still reject a doc with audience null."
+  ],
+  "updated_files": ["/app/backend/tests/test_elevenlabs_only_iter33.py", "/app/backend/tests/el_fail_helper.txt"],
+  "success_rate": {"backend": "100% (8/8 real API tests; failure-path check passed via the helper)", "frontend": "~90% (all requested flows work; 1 UI state bug, 1 disclosure-text issue)"},
+  "seed_data_creation": "A TEST_EL33 user (test_el33_*@example.com) redeemed FAMILY2026 and generated 1 adult and 2 kids scripts. It was deleted via delete-account. FAMILY2026 uses = 0 and no redemptions are left. ElevenLabs spend: 1 narration, 716 chars.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: EXPO_PUBLIC_BACKEND_URL=... KEEP_TEST_USER=1 pytest tests/test_elevenlabs_only_iter33.py -p no:xdist -s. It spends about 700 ElevenLabs characters. The failure test runs before the real narration and uses el_fail_helper.txt (an in-process ASGITransport run with an invalid key; it needs asyncio.get_event_loop().run_until_complete because Motor is bound to the import loop). To inject prefs in the web UI, store them double-encoded: localStorage.setItem('listening_prefs', JSON.stringify(JSON.stringify({...}))). A single-encoded value is silently ignored and the defaults are used. Use page.route on **/api/meditations/*/audio* to fulfill 502 for voices that aren't cached, so no characters are spent.",
+  "rca_of_issue": "Stale sample state: the /voices screen now mounts two VoiceList components, and each one keeps its own useState for playing/loadingId. playSample() in src/audio.ts calls stopSample(), which releases the previous global player. The first list's listener never gets didJustFinish, so its 'playing' state is never cleared."
+}

@@ -21,12 +21,13 @@ export default function Voices() {
         </Press>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: insets.bottom + spacing.xl }}>
-        <Text style={styles.title}>Your guide</Text>
-        <Text style={styles.sub}>Tap play to hear each voice. Your choice is used for every meditation and story.</Text>
+        <Text style={styles.title}>Your voices</Text>
+        <Text style={styles.sub}>Tap play to hear each voice. Pick one guide for your meditations and one storyteller for Kids stories.</Text>
 
-        <View style={{ marginTop: spacing.xl }}>
-          <VoiceList />
-        </View>
+        <Text style={styles.section}>Meditation guide</Text>
+        <VoiceList />
+        <Text style={styles.section}>Kids storyteller</Text>
+        <VoiceList kids />
         <Text style={styles.note}>The first listen of each voice takes a few seconds to prepare.</Text>
       </ScrollView>
     </View>
@@ -38,6 +39,7 @@ const useStyles = makeStyles((c) => ({
   top: { paddingHorizontal: spacing.md },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   title: { fontFamily: fonts.display, fontSize: 30, color: c.onSurface },
+  section: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface, marginTop: spacing.xl, marginBottom: spacing.md },
   sub: { fontSize: 14, color: c.muted, marginTop: spacing.sm, lineHeight: 20 },
   note: { fontSize: 12, color: c.muted, marginTop: spacing.xl, textAlign: "center" },
 }));
