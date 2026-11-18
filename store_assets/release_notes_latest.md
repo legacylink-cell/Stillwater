@@ -1,28 +1,29 @@
-# Stillwater — Release notes
+# Stillwater 1.0.3 — Release notes
 
-## Option A — if version 1.0.2 is NOT yet in the App Store (use this full version)
+## What's New (paste into App Store Connect)
 
-A calmer, more human Stillwater.
+A softer, more human Stillwater, made for sleep.
 
-• Five new guide voices: Maya, Lena, Elise, Nora and Claire. Warm, natural women's voices that speak slowly and gently, like a real teacher beside you.
-• Sounds tab: science-backed brainwave sounds for deep sleep, calm and focus (Delta, Theta, Alpha, Beta, Gamma), plus 396, 432 and 528 Hz healing tones, each with a short note on how it helps your mind.
-• Sleep music under any frequency: soft pads, gentle piano, rain or ocean, with a timer that fades out softly.
-• Pause from your lock screen now pauses everything: voice, music and timer.
-• Your lock screen shows each meditation's own nature scene while it plays.
-• Smarter daily reminders that change every day and match what matters to you.
-• About me: choose all the roles that fit your days.
+• Sleep now: one tap plays deep Delta sleep sound with soft pads, then fades gently away after 30 minutes.
+• Story series for kids: love a character? Tap Next chapter and their adventure carries on, a new chapter each night.
+• New natural voices: Natasha, Charlotte and Trinity guide your meditations; Mira and Leona tell the kids' bedtime stories.
+• Richer sleep music: real rain, ocean waves, warm piano and soft pads.
+• Lock screen: pause stops everything at once, and each session shows its own nature scene.
+• Reminders that change each day and match what matters to you.
+• About me: pick every role that fits your days.
 • Promo codes: redeem a code in Profile for free Premium.
-• Writing your own meditation is easier, and the Today screen is simpler.
+• A simpler Today screen and smoother scrolling and typing.
 
 Thank you for practising with Stillwater. If it helps you feel calmer, a rating means the world to us.
 
-## Option B — if version 1.0.2 is ALREADY in the App Store (short update notes)
+## Short version (if you prefer fewer lines)
 
-• Five new guide voices: Maya, Lena, Elise, Nora and Claire. Warm, natural women's voices that speak slowly and gently, like a real teacher beside you.
-• Pause from your lock screen now pauses everything: voice, music and timer. Sounds also has its own Pause button.
-• About me: choose all the roles that fit your days, not just one.
-• Small fixes for a smoother, calmer experience.
+• Sleep now: one tap to deep sleep sound that fades out after 30 minutes.
+• Kids story series: a new chapter of a favourite character's adventure each night.
+• Warmer, more natural voices for meditations and bedtime stories.
+• Real rain, ocean and piano in sleep music.
+• Smoother lock screen controls and small fixes.
 
 ## Promotional text (170 characters max)
 
-New: five warm, natural guide voices and brainwave sounds for deep sleep, calm and focus. Finally, a quiet mind.
+New: tap Sleep now for deep sleep sound that fades away, and bedtime stories that continue night after night. Warm, natural voices. A quieter mind.
