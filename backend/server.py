@@ -1166,7 +1166,7 @@ async def root():
 ARTWORK_PATH = Path(__file__).parent / "static" / "artwork.png"
 
 
-STORE_KIT = Path(__file__).parent.parent / "store_assets" / "Stillwater_1.0.2_store_kit.zip"
+STORE_KIT = Path(__file__).parent.parent / "store_assets" / "Stillwater_1.0.3_store_kit.zip"
 
 
 @api_router.get("/download/store-kit.zip")

@@ -17,11 +17,12 @@ CREAM = (249, 246, 240)
 # (file, art, raw screenshot, headline, subline, tilt direction)
 FRAMES = [
     ("1_quiet_mind", "hero", "1_home", "Finally,\na quiet mind.", "Meditations written for how you feel tonight", 1),
-    ("2_sleep", "brainwaves", "0_brainwaves", "Sleep, finally.", "Science-backed brainwave sounds\nfor deep sleep, calm and focus", -1),
-    ("3_bedtime", "kids", "5_kids", "Bedtime,\nwithout the battle.", "Gentle voiced stories for ages 4–10", 1),
-    ("4_listen", "session", "3_session", "Close your eyes.\nJust listen.", "Five soft voices, rain or ocean beneath", -1),
-    ("5_breathe", "breathe", "4_breathe", "One slow breath\nchanges everything.", "Box, 4-7-8 and calm breathing", 1),
-    ("6_journey", "journey", "6_journey", "Watch yourself\nsoften.", "Replay favourites free · gentle streaks", -1),
+    ("2_sleep_now", "brainwaves", "11_sleep_now", "One tap.\nThen sleep.", "Deep Delta sound and soft pads\nthat fade away after 30 minutes", -1),
+    ("3_story_series", "kids", "12_series", "Their favourite story\nnever has to end.", "A new chapter of the same adventure,\nnight after night", 1),
+    ("4_bedtime", "kids", "5_kids", "Bedtime,\nwithout the battle.", "Gentle voiced stories for ages 4–10", -1),
+    ("5_listen", "session", "3_session", "Close your eyes.\nJust listen.", "Warm, natural voices, rain or ocean beneath", 1),
+    ("6_breathe", "breathe", "4_breathe", "One slow breath\nchanges everything.", "Box, 4-7-8 and calm breathing", -1),
+    ("7_journey", "journey", "6_journey", "Watch yourself\nsoften.", "Replay favourites free · gentle streaks", 1),
 ]
 
 
