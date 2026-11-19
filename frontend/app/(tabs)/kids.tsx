@@ -124,7 +124,7 @@ export default function Kids() {
                     style={styles.nextChapter}
                     onPress={() => router.push({ pathname: "/generate", params: { audience: "kids", mood: s.mood, continue: s.id, ctitle: s.title, minutes: String(s.duration_min) } })}
                   >
-                    <Feather name="book-open" size={14} color={colors.brandPrimary} />
+                    <Feather name="book-open" size={15} color={colors.onKidsNight} />
                     <Text style={styles.nextChapterText}>Next chapter</Text>
                   </Press>
                   </View>
@@ -214,8 +214,8 @@ const useStyles = makeStyles((c) => ({
   favHeart: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.85)", alignItems: "center", justifyContent: "center" },
   favTitle: { fontFamily: fonts.kids, fontSize: 17, color: "#FFFFFF" },
   favSub: { fontSize: 12, color: "#FFFFFF", opacity: 0.85, textTransform: "capitalize" },
-  nextChapter: { height: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
-  nextChapterText: { fontSize: 13, fontWeight: "600", color: c.brandPrimary },
+  nextChapter: { height: 44, borderRadius: radius.pill, backgroundColor: c.kidsNight, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
+  nextChapterText: { fontSize: 14, fontWeight: "700", color: c.onKidsNight },
   favEmpty: { fontFamily: fonts.kids, fontSize: 15, color: c.muted, lineHeight: 21 },
   gameGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   gameWide: { width: "100%" },

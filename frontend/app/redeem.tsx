@@ -113,7 +113,7 @@ const useStyles = makeStyles((c) => ({
     letterSpacing: 2,
     color: c.onSurfaceTertiary,
   },
-  err: { color: c.error, fontSize: 14 },
+  err: { color: c.errorText, fontSize: 15, fontWeight: "600", lineHeight: 21 },
   primary: { alignSelf: "stretch", height: 56, borderRadius: radius.pill, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
   primaryText: { color: c.onBrandPrimary, fontSize: 16, fontWeight: "600" },
   success: { alignItems: "center", gap: spacing.lg, paddingTop: spacing.xl },

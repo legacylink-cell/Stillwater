@@ -140,7 +140,7 @@ export default function CalmNow() {
             {([["little", "Little one", "2–5"], ["big", "Big kid", "6–10"]] as const).map(([id, label, range]) => (
               <Press key={id} testID={`calm-now-age-${id}`} style={[styles.age, lastAge === id && styles.ageLast]} onPress={() => start(id)}>
                 <Feather name={id === "little" ? "smile" : "user"} size={28} color={colors.kidsNight} />
-                <Text style={styles.ageLabel}>{label}</Text>
+                <Text style={styles.ageLabel} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
                 <Text style={styles.ageRange}>{range}</Text>
               </Press>
             ))}
@@ -208,7 +208,7 @@ const useStyles = makeStyles((c) => ({
   ageRow: { flexDirection: "row", gap: spacing.md, marginTop: spacing.xl },
   age: { flex: 1, minHeight: 150, borderRadius: 28, backgroundColor: c.kidsCream, alignItems: "center", justifyContent: "center", gap: spacing.xs, borderWidth: 3, borderColor: "transparent" },
   ageLast: { borderColor: c.kidsSun },
-  ageLabel: { fontFamily: fonts.kids, fontSize: 20, color: c.kidsNight },
+  ageLabel: { fontFamily: fonts.kids, fontSize: 20, color: c.kidsNight, textAlign: "center", paddingHorizontal: spacing.sm },
   ageRange: { fontSize: 14, color: c.kidsNight, opacity: 0.7 },
   lines: { gap: spacing.md, marginTop: spacing.lg, alignItems: "center" },
   line: { fontFamily: fonts.kids, fontSize: 24, lineHeight: 32, color: c.onKidsNight, textAlign: "center" },

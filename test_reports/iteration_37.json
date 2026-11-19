@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration 37: all requested features PASS. Backend pytest: 19/19 passed (test_mood_trend_iter37.py). (1) GET /api/checkins/trend returns 401 without auth. weeks is clamped to 2..12 (0, 1, -3 give 2; 50 gives 12; default is 6; 'abc' gives 422). week_start values are 7 days apart, oldest first. calm and Grateful (any case) count as lighter, anxious/sad/overwhelmed as heavier, and the newest week is bucket [-1]. Check-ins older than the window are ignored and tz offsets -600/330/840 work. Notes verified: empty user, 'Your first week of noticing' and 'Lighter days are showing up more'. (2) Journey UI for a fresh TEST premium user: the mood-trend card shows '0 check-ins', the 'Check in now' button (129x44) and the empty-state note. Tapping it opens /checkin, Calm is saved, and Done goes back to /journey. The card updates with no reload: '1 check-ins', 6 bars (mood-trend-week-0..5), 'This wk' has a green lighter segment, the legend shows, and the note reads 'Your first week of noticing…'. (3) Kids 'Next chapter' button: 168x44, background rgb(61,74,109) (kidsNight), text rgb(255,247,230) weight 700, pill shape. It opens /ai-consent and then /generate with all params kept, the banner 'Next chapter of “…”' appears, and Bedtime and 3 min are preselected. (4) Entering an invalid code on /redeem shows redeem-error in rgb(158,79,68) (#9E4F44), 600 weight, 15px. The contrast is readable. (5) One AI generation (continue_from on a copy of user_test0001's 'Maya and the Sleepy Bunny' favourite, owned by the TEST premium user) took 13s. Title: 'Chapter 2: Lulu's Moonlit Pond'. The content starts 'Last time, you met Lulu, the soft gray bunny…'. series_id and chapter=2 were persisted. (6) /checkin and /calm-now first views have an effective opacity of 1 within 150-300ms, also when loaded directly. There were no page errors. Cleanup: the TEST users were deleted via delete-account (0 users/scripts/checkins/sessions/redemptions left), FAMILY2026 uses are back to 0, and user_test0001 is unchanged (29 scripts, 3 check-ins).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/reflection/week", "issue": "Pre-existing bug: kids story moods (e.g. 'bedtime') are counted in the adult weekly reflection. server.py:605 uses `if coll is db.scripts`, but PyMongo/Motor return a NEW Collection object on every attribute access, so the identity check is always False and the audience != kids filter is never applied. Reproduced: a TEST user with only a kids chapter showed moods [calm, bedtime] and a 'Bedtime · 1' chip on Journey. Fix: compare `coll.name == 'scripts'`, or loop over (name, field) and use db[name]."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MoodTrend header meta", "issue": "Plural bug: shows '1 check-ins'. Use singular for 1. Reference: /app/frontend/src/components/mood-trend.tsx:28", "testID": "mood-trend", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Journey / Mood over the weeks", "issues": ["The 11px week labels and 13px meta use muted #8A847F on surfaceSecondary #F2EFEB, about 3.3:1 contrast, which is below 4.5:1 for small text. Consider onSurfaceSecondary for the labels.", "MoodTrend returns null while loading or on error (no skeleton or error state), so the card pops in late or silently disappears if the request fails."]},
+      {"screen": "/calm-now age picker", "issues": ["The 'Little one' label wraps onto 2 lines and sits off-centre inside the 78px-wide age card, while 'Big kid' is on 1 line, so the two cards look uneven. Widen the cards or centre the text."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_mood_trend_iter37.py", "/app/test_reports/pytest/pytest_iter37.xml"],
+  "action_items": [
+    "Fix server.py:605 `coll is db.scripts` (always False) so kids story moods stop appearing in the adult weekly reflection",
+    "mood-trend.tsx:28: show '1 check-in' (singular) when the total is 1",
+    "Optional: raise the contrast of the mood-trend week labels (muted to onSurfaceSecondary) and add a loading/error state to MoodTrend"
+  ],
+  "critical_code_review_comments": [
+    "checkin_trend uses rolling 7-day windows ending today rather than calendar weeks. This is fine, and the 'This wk' label matches.",
+    "The trend query key ['reflection','trend'] is invalidated by checkin.tsx and Journey refresh via the ['reflection'] prefix. Verified working.",
+    "Kids generation prompt includes the 'Last time,' recap instruction, and the title prefix is enforced server-side. Verified."
+  ],
+  "updated_files": ["/app/backend/tests/test_mood_trend_iter37.py (new)"],
+  "success_rate": {"backend": "100% (19/19)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "TEST users test_iter37_<hex>@example.com (pytest fixture) and test_iter36_<ts>@example.com (setup_iter36.sh, FAMILY2026 + TEST_kids36_parent + 1 generated Chapter 2) were all deleted via delete-account. No changes to seeded users.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with `-n 0` (pytest.ini enables xdist, which breaks the module-scoped temp_user fixture). Register returns 201. For a premium kids user run bash /app/backend/tests/setup_iter36.sh, click about-skip in the UI, and clean up with POST /api/auth/delete-account. AI budget used this run: 1 generation.",
+  "rca_of_issue": "Weekly reflection kids-mood leak: in Motor/PyMongo, `db.scripts` builds a new Collection instance on each access, so `coll is db.scripts` never matches and the audience filter is skipped."
+}

@@ -602,7 +602,7 @@ async def weekly_reflection(request: Request, tz_offset_min: int = 0):
     moods: dict = {}
     for coll, field in ((db.checkins, "mood"), (db.scripts, "mood")):
         q = {"user_id": user.user_id, "created_at": {"$gte": since}}
-        if coll is db.scripts:
+        if coll.name == "scripts":
             q["audience"] = {"$ne": "kids"}
         for d in await coll.find(q, {"_id": 0, field: 1, "created_at": 1}).to_list(1000):
             if local(d["created_at"]) in minutes and d.get(field):
@@ -624,6 +624,45 @@ async def weekly_reflection(request: Request, tz_offset_min: int = 0):
         "moods": sorted(({"mood": k, "count": v} for k, v in moods.items()), key=lambda x: -x["count"])[:5],
         "top_mood": top, "best_day": best.isoformat() if best else None, "note": note,
     }
+
+
+LIGHTER_MOODS = {"calm", "grateful", "happy", "content", "peaceful"}
+
+
+@api_router.get("/checkins/trend")
+async def checkin_trend(request: Request, tz_offset_min: int = 0, weeks: int = 6):
+    """Check-ins per rolling 7-day week (oldest first), split into lighter and heavier moods, plus a gentle note."""
+    user = await get_current_user(request)
+    weeks = max(2, min(weeks, 12))
+    offset = timedelta(minutes=tz_offset_min)
+    today = (now_utc() + offset).date()
+    first = today - timedelta(days=7 * weeks - 1)
+    since = (datetime.combine(first, datetime.min.time(), tzinfo=timezone.utc) - offset - timedelta(days=1)).isoformat()
+    rows = [{"week_start": (first + timedelta(days=7 * i)).isoformat(), "lighter": 0, "heavier": 0} for i in range(weeks)]
+    for d in await db.checkins.find({"user_id": user.user_id, "created_at": {"$gte": since}}, {"_id": 0, "mood": 1, "created_at": 1}).to_list(2000):
+        i = ((datetime.fromisoformat(d["created_at"]) + offset).date() - first).days // 7
+        if 0 <= i < weeks:
+            rows[i]["lighter" if d["mood"].lower() in LIGHTER_MOODS else "heavier"] += 1
+    for r in rows:
+        r["total"] = r["lighter"] + r["heavier"]
+    now, before = rows[-1], [r for r in rows[:-1] if r["total"]]
+    total = sum(r["total"] for r in rows)
+    if not total:
+        note = "Check in once a day and you'll see your weeks take shape here."
+    elif not now["total"]:
+        note = "No check-ins yet this week. Whenever you're ready, just notice how you feel."
+    elif not before:
+        note = "Your first week of noticing. Every check-in helps you understand yourself a little more."
+    else:
+        share_now = now["lighter"] / now["total"]
+        share_before = sum(r["lighter"] for r in before) / sum(r["total"] for r in before)
+        if share_now > share_before + 0.1:
+            note = "Lighter days are showing up more this week. Notice what's helping."
+        elif share_now < share_before - 0.1:
+            note = "This week has felt heavier. That's okay. Be gentle with yourself and keep noticing."
+        else:
+            note = "Your weeks have felt steady. Showing up to notice is the practice."
+    return {"weeks": rows, "total": total, "note": note}
 
 
 # ---------- AI meditation scripts ----------
@@ -794,8 +833,9 @@ async def generate_script(body: GenerateRequest, request: Request):
             brief = parent.get("brief") if "|" in (parent.get("brief") or "") else None
             prompt += (f" This is CHAPTER {chapter} of an ongoing bedtime series. Keep the same main character with the same "
                        f"name, personality and friends, and the same cosy world, but tell a brand-new gentle adventure that "
-                       f"happens tonight (never retell earlier chapters). Mention one small happy memory from the last "
-                       f"chapter in a sentence. Start the title with 'Chapter {chapter}: '. Last chapter was titled "
+                       f"happens tonight (never retell earlier chapters). Right after the title, open the story with a "
+                       f"short recap of one or two gentle sentences that starts with 'Last time,' and reminds the child "
+                       f"what happened in the last chapter, then begin tonight's new adventure. Start the title with 'Chapter {chapter}: '. Last chapter was titled "
                        f"'{parent['title']}' and began: {parent['content'][:700]} Earlier chapter titles: "
                        + "; ".join(e["title"] for e in earlier) + ".")
         else:

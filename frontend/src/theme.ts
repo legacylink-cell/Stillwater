@@ -32,6 +32,7 @@ const light = {
   onWarning: "#2C2A28",
   error: "#C9847A",
   onError: "#FFFFFF",
+  errorText: "#9E4F44", // error message text on light surfaces (readable contrast)
   info: "#95A3AD",
   onInfo: "#FFFFFF",
 

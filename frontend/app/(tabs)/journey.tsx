@@ -16,6 +16,7 @@ import { useAuth } from "@/src/auth";
 import { GuestPrompt } from "@/src/components/guest-prompt";
 import { JourneyBadges } from "@/src/components/journey-badges";
 import { Press } from "@/src/components/press";
+import { MoodTrend } from "@/src/components/mood-trend";
 import { WeeklyReflection } from "@/src/components/weekly-reflection";
 import { usesNativeTabs } from "@/src/navigation";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
@@ -95,6 +96,7 @@ export default function Journey() {
       <Text style={styles.best} testID="journey-longest-streak">Longest streak · {stats.data?.longest_streak ?? 0} {stats.data?.longest_streak === 1 ? "day" : "days"}</Text>
       <JourneyBadges stats={stats.data} />
       <WeeklyReflection />
+      <MoodTrend />
       {library.data && library.data.length > 0 ? (
         <View testID="journey-library">
           <Text style={styles.section}>Your meditations</Text>
