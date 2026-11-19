@@ -1,55 +1,52 @@
-Stillwater: Calm, Sleep & Kids
+Stillwater is a quiet place to breathe, sit, rest and return to yourself.
 
-FINALLY, A QUIET MIND.
+Tell Stillwater how you feel — anxious, tired, restless, grateful — and it writes a guided meditation just for that moment. A soft, unhurried voice reads it to you while gentle rain, ocean waves, warm piano or soft pads play quietly underneath.
 
-Stillwater is a gentle meditation app for grown-ups and kids. Tell it how you feel, and it writes a meditation just for you, read aloud by a warm, natural voice. No scripts on repeat. No pressure. Just a calm place to come back to.
+WRITTEN FOR HOW YOU FEEL
+• Pick a mood and a length (3–15 minutes)
+• Add a note about what's on your mind, if you like
+• A new, personal meditation every time, shaped by your "About me" and recent check-ins
 
-MEDITATIONS WRITTEN FOR YOU
-• Pick how you feel, tired, anxious, overwhelmed, restless and more, and add anything on your mind.
-• Each meditation is created fresh for you and shaped by your "About me" and recent check-ins.
-• Choose your guide: Natasha, Charlotte or Trinity, soft women's voices that speak slowly and gently.
-• Add rain, ocean, soft pads or piano underneath.
-• Favourites and past sessions replay any time, for free.
+A VOICE THAT SLOWS YOU DOWN
+• Three calm guide voices for meditation: Natasha, Charlotte and Trinity
+• Two gentle storytellers for kids: Mira and Leona
+• Hear a sample of each, switch anytime
+• Rain, ocean, piano, soft pads or a lullaby beneath the voice, with its own volume
 
 SLEEP NOW
-• One tap plays deep Delta sound with soft pads, then fades gently away after 30 minutes.
-• Sounds tab: brainwave sounds for sleep, calm and focus (Delta, Theta, Alpha, Beta, Gamma), plus 396, 432 and 528 Hz tones, each with a short note on what it's for.
-• Sleep music underneath: soft pads, warm piano, real rain or ocean waves, with a timer that fades out softly.
-• Keeps playing with your screen locked, with controls on the lock screen.
-
-KIDS CORNER (AGES 4–10)
-• Calm bedtime stories read aloud by gentle storytellers, Mira and Leona.
-• Story series: love a character? Tap Next chapter for a new adventure each night, starting with a short "Last time…" recap.
-• Every story is made fresh, with new characters, places and adventures.
-• Playful breathing games: balloon, snake and bumblebee breaths.
-• Bedtime routine to help little ones wind down.
-• Calm Now: a free, step-by-step 90-second reset for big feelings, for ages 2–5 and 6–10. Long-press the app icon to open it quickly.
+• One tap plays deep Delta sound with soft pads, then fades away after 30 minutes
+• Sounds: brainwave tones for sleep, calm and focus (Delta, Theta, Alpha, Beta, Gamma) plus 396, 432 and 528 Hz tones, each with a short note on what it's for
+• Add sleep music underneath and set a timer that fades out softly
 
 BREATHE
-• Box breathing, 4-7-8 and calm breathing with a soft visual guide.
-• Free and unlimited.
+• Box breathing, 4-7-8 and a simple calm rhythm
+• A softly expanding circle to follow
+• Quick timers from 3 to 20 minutes
+
+KIDS CORNER (AGES 4–10)
+• Calm bedtime stories written around your child's name or favorite things
+• Story series: tap Next chapter and a favorite character's adventure continues night after night, opening with a short "Last time…" recap
+• Playful breathing games: balloon, snake and bumblebee breaths
+• One-tap bedtime routine: breathing, then a story with a lullaby that fades out on a sleep timer
+• Calm Now: a free 90-second, step-by-step reset for big feelings, for ages 2–5 and 6–10. Long-press the app icon to open it fast
+• Save favorite stories for bedtime replays
 
 YOUR JOURNEY
-• Gentle streaks, minutes and milestones.
-• Your week: minutes per day and the moods that showed up.
-• Mood over the weeks: a gentle chart of how your check-ins have felt.
-• Daily check-ins: "How are you, really?" One tap, no right answer.
+• Streaks, minutes and every session in one calm place
+• A daily check-in — "How are you, really?" — in one tap
+• Your week and Mood over the weeks: gentle charts of your minutes and how your days have felt
+• Gentle reminders that change each day and match what matters to you
+• Optional Face ID lock to keep your practice private
 
-MADE TO FEEL PERSONAL
-• Reminders that change each day and match what matters to you.
-• Optional Face ID lock.
-• Sign in with Apple or email.
+PRIVATE BY DESIGN
+• You choose whether AI features are used, and can turn them off anytime
+• No ads, no tracking
+• Delete your account and data anytime in the app
+
+Try breathing, timers and Calm Now without an account. Stillwater is a wellness tool, not medical advice.
 
 STILLWATER PREMIUM
-Try Stillwater free: 3 personal meditations, plus unlimited breathing and Calm Now. Premium unlocks:
-• Up to 30 new voiced meditations and stories each month
-• All Sounds and sleep music
-• Kids stories, story series and bedtime routines
-• Replays and favourites, always free
+Personalized AI meditations, guide voices, Sounds and Kids Corner stories are part of Stillwater Premium, an auto-renewing subscription available monthly or yearly with a 7-day free trial. Premium includes up to 30 new voiced meditations or stories each calendar month; replaying saved favorites is always unlimited and never counts toward it. Have a promo code? Redeem it in Profile. Payment is charged to your Apple ID at confirmation of purchase. The subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your App Store account settings.
 
-Premium is $9.99 a month or $79.99 a year, with a free trial for eligible new subscribers. Payment is charged to your Apple ID when you confirm the purchase. Your subscription renews automatically unless you cancel at least 24 hours before the end of the current period. Manage or cancel any time in your App Store account settings. Have a promo code? Redeem it in Profile.
-
-A gentle note: Stillwater supports relaxation and wellbeing. It is not medical advice or a substitute for professional care.
-
+Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Privacy Policy: https://venerable-starlight-b788fa.netlify.app/
-Terms of Use: https://superb-kashata-d4b6b1.netlify.app/
