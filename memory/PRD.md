@@ -136,3 +136,4 @@
 - Story series: generate body continue_from (kids) → same character/world, new adventure, "Chapter N:" title; scripts.series_id/chapter. "Next chapter" under Kids favourites and on kids session complete screen; banner on /generate.
 - Iter 35 fixes: sleep "Sweet dreams" screen has Next chapter (white on navy); 503 voice-reserve message shown, Retry hidden; next chapter keeps mood/duration and survives AI consent; server continues from newest chapter in series and enforces "Chapter N:" prefix; Today quick actions stacked icon+label.
 - Store kit 1.0.3: 7 3D screenshots (adds 2_sleep_now, 3_story_series) in screenshots-3d (1320x2868) + -6.3 (1206x2622); zip store_assets/Stillwater_1.0.3_store_kit.zip served at GET /api/download/store-kit.zip. App version 1.0.3.
+- Fix: check-in (opened from notification) stuck faded — removed reanimated entering FadeIn on first view of checkin.tsx and calm-now.tsx (freezes when app is waking).

@@ -133,7 +133,7 @@ export default function CalmNow() {
       </View>
 
       {!age ? (
-        <Animated.View entering={FadeIn.duration(300)} style={styles.center}>
+        <View style={styles.center}>
           <Text style={styles.big}>{"You've got this."}</Text>
           <Text style={styles.sub}>90 seconds, step by step. How old is your child?</Text>
           <View style={styles.ageRow}>
@@ -145,7 +145,7 @@ export default function CalmNow() {
               </Press>
             ))}
           </View>
-        </Animated.View>
+        </View>
       ) : done ? (
         <Animated.View entering={FadeIn.duration(400)} style={styles.center} testID="calm-now-done">
           <Feather name="heart" size={40} color={colors.kidsSun} />

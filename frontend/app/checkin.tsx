@@ -38,7 +38,8 @@ export default function Checkin() {
         <Feather name="x" size={22} color={colors.onSurface} />
       </Press>
       {!mood ? (
-        <Animated.View entering={FadeIn.duration(300)} style={{ flex: 1 }}>
+        // No fade-in here: when opened from a notification the app is still waking up and the fade can freeze half-way.
+        <View style={{ flex: 1 }}>
           <Text style={styles.title}>How are you, really?</Text>
           <Text style={styles.sub}>No right answer. Just notice, and tap the closest one.</Text>
           <View style={styles.grid}>
@@ -49,7 +50,7 @@ export default function Checkin() {
               </Press>
             ))}
           </View>
-        </Animated.View>
+        </View>
       ) : (
         <Animated.View entering={FadeIn.duration(400)} style={styles.after} testID="checkin-done">
           <Feather name="feather" size={32} color={colors.brandPrimary} />
