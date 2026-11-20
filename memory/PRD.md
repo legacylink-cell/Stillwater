@@ -138,3 +138,4 @@
 - Store kit 1.0.3: 7 3D screenshots (adds 2_sleep_now, 3_story_series) in screenshots-3d (1320x2868) + -6.3 (1206x2622); zip store_assets/Stillwater_1.0.3_store_kit.zip served at GET /api/download/store-kit.zip. App version 1.0.3.
 - Fix: check-in (opened from notification) stuck faded — removed reanimated entering FadeIn on first view of checkin.tsx and calm-now.tsx (freezes when app is waking).
 - Iter 37: Kids Next chapter = navy pill; Journey MoodTrend card (GET /api/checkins/trend, 6 weekly stacked bars lighter/heavier); redeem error uses theme errorText #9E4F44; next chapters open with 'Last time,' recap; fixed kids moods leaking into adult weekly reflection (coll.name check).
+- Voices: added Lumiere (EL 3Tw8C9N2okjMpXowdRPp); Charlotte + Lumiere now for:'both' (adult guide + kids storyteller). voices.ts uses for: adults|kids|both.

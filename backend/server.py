@@ -1038,8 +1038,10 @@ VOICES = {
              "persona": "Your voice is gentle and dreamy, made for bedtime stories."},
     "trinity": {"name": "Trinity", "el": "2qfp6zPuviqeCOZIE9RZ", "openai": "nova",
                 "persona": "Your voice is slow, low and soothing, made for sleep."},
+    "lumiere": {"name": "Lumiere", "el": "3Tw8C9N2okjMpXowdRPp", "openai": "shimmer",
+                "persona": "Your voice is calm, soothing and softly meditative."},
 }
-VoiceId = Literal["natasha", "charlotte", "leona", "mira", "trinity"]
+VoiceId = Literal["natasha", "charlotte", "leona", "mira", "trinity", "lumiere"]
 ELEVEN_KEY = os.environ.get("ELEVENLABS_API_KEY", "")
 ELEVEN_MODEL = "eleven_multilingual_v2"
 ELEVEN_SEM = asyncio.Semaphore(3)
