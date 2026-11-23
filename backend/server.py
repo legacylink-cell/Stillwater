@@ -308,6 +308,54 @@ async def admin_revoke_promo(body: RevokeBody, request: Request):
     return {"ok": True}
 
 
+@api_router.get("/admin/users")
+async def admin_users(request: Request):
+    """Owner-only: headline numbers plus a simple list (name, email, sign-up, last active, Premium).
+    Never returns About me answers, notes, check-ins or kids' details."""
+    await require_admin(request)
+    users = await db.users.find({}, {"_id": 0, "user_id": 1, "name": 1, "email": 1, "created_at": 1, "last_active": 1,
+                                     "apple_sub": 1, "promo_premium_until": 1}).sort("created_at", -1).to_list(5000)
+    # Accounts from before "last active" was recorded: use their latest sign-in, session or check-in instead.
+    latest: dict = {}
+    for coll, field in ((db.user_sessions, "created_at"), (db.med_sessions, "completed_at"), (db.checkins, "created_at"), (db.scripts, "created_at")):
+        async for row in coll.aggregate([{"$group": {"_id": "$user_id", "at": {"$max": f"${field}"}}}]):
+            at = row["at"].isoformat() if isinstance(row["at"], datetime) else row["at"]
+            if at and at > latest.get(row["_id"], ""):
+                latest[row["_id"]] = at
+    now = now_utc()
+    sem = asyncio.Semaphore(8)
+
+    async def premium(u: dict) -> str:
+        until = u.get("promo_premium_until")
+        if until and datetime.fromisoformat(until) > now:
+            return "promo"
+        async with sem:
+            p = await has_premium(u["user_id"])
+        return "subscription" if p else ("free" if p is False else "unknown")
+
+    plans = await asyncio.gather(*(premium(u) for u in users))
+    rows = []
+    for u, plan in zip(users, plans):
+        last = max(filter(None, [u.get("last_active"), latest.get(u["user_id"])]), default=None)
+        rows.append({"user_id": u["user_id"], "name": u.get("name") or "", "email": u.get("email"),
+                     "signed_in_with": "Apple" if u.get("apple_sub") else "Email",
+                     "created_at": u.get("created_at"), "last_active": last, "plan": plan})
+
+    def since(days: int, key: str) -> int:
+        cut = (now - timedelta(days=days)).isoformat()
+        return sum(1 for r in rows if r[key] and r[key] >= cut)
+
+    week = (now - timedelta(days=7)).isoformat()
+    for r in rows:
+        r["active_7d"] = bool(r["last_active"]) and r["last_active"] >= week
+
+    return {
+        "total": len(rows), "new_7d": since(7, "created_at"), "active_7d": since(7, "last_active"), "active_30d": since(30, "last_active"),
+        "subscribers": sum(r["plan"] == "subscription" for r in rows), "promo": sum(r["plan"] == "promo" for r in rows),
+        "users": rows,
+    }
+
+
 def month_start() -> datetime:
     n = now_utc()
     return n.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -363,6 +411,10 @@ async def get_current_user(request: Request) -> User:
     user = await db.users.find_one({"user_id": sess["user_id"]}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+    # Remember when the person last used the app (at most one write every 15 minutes) for the owner's Users page.
+    last = user.get("last_active")
+    if not last or datetime.fromisoformat(last) < now_utc() - timedelta(minutes=15):
+        await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"last_active": now_utc().isoformat()}})
     return to_user(user)
 
 

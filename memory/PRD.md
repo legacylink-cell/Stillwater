@@ -139,3 +139,4 @@
 - Fix: check-in (opened from notification) stuck faded — removed reanimated entering FadeIn on first view of checkin.tsx and calm-now.tsx (freezes when app is waking).
 - Iter 37: Kids Next chapter = navy pill; Journey MoodTrend card (GET /api/checkins/trend, 6 weekly stacked bars lighter/heavier); redeem error uses theme errorText #9E4F44; next chapters open with 'Last time,' recap; fixed kids moods leaking into adult weekly reflection (coll.name check).
 - Voices: added Lumiere (EL 3Tw8C9N2okjMpXowdRPp); Charlotte + Lumiere now for:'both' (adult guide + kids storyteller). voices.ts uses for: adults|kids|both.
+- Owner Users page: /admin-users (link on Owner dashboard), GET /api/admin/users (admin only) — totals, new/active 7d/30d, subscribers (RevenueCat), promo; list name/email/joined/last active/sign-in/plan. users.last_active written in get_current_user (15-min throttle). Never returns about/kids/notes.

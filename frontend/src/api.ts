@@ -44,6 +44,9 @@ export type User = { user_id: string; email?: string | null; name: string; pictu
 export type PromoRedemption = { user_id: string; name: string; email?: string | null; redeemed_at: string; revoked: boolean; active: boolean };
 export type PromoCode = { code: string; days: number; max_uses: number; uses: number; active: boolean; redemptions: PromoRedemption[] };
 
+export type AdminUser = { user_id: string; name: string; email?: string | null; signed_in_with: "Apple" | "Email"; created_at: string; last_active: string | null; active_7d: boolean; plan: "subscription" | "promo" | "free" | "unknown" };
+export type AdminUsers = { total: number; new_7d: number; active_7d: number; active_30d: number; subscribers: number; promo: number; users: AdminUser[] };
+
 export type AboutMe = {
   reasons: ("stress" | "sleep" | "parenting" | "focus" | "connection" | "grief")[];
   role: string | null;
