@@ -14,6 +14,7 @@
   .top { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px; }
   .sub { color: var(--ink2); margin: 4px 0 0; }
   button { font: inherit; cursor: pointer; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 10px 18px; min-height: 44px; }
+  button.small { min-height: 32px; padding: 4px 12px; font-size: 13px; }
   button.primary { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 600; }
   .login { max-width: 380px; margin: 12vh auto 0; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px; display:flex; flex-direction:column; gap:14px; }
   input { font: inherit; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); min-height: 48px; }
@@ -69,11 +70,16 @@
     <table>
       <thead><tr>
         <th data-k="name">Name</th><th data-k="email">Email</th><th data-k="created_at">Joined</th>
-        <th data-k="last_active">Last active</th><th data-k="signed_in_with" class="hide-sm">Sign-in</th><th data-k="plan">Plan</th>
+        <th data-k="last_active">Last active</th><th data-k="signed_in_with" class="hide-sm">Sign-in</th><th data-k="plan">Plan</th><th></th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <p id="dashErr" class="err" role="alert"></p>
+    <details id="outBox" style="margin-top:24px">
+      <summary style="cursor:pointer;color:var(--ink2);font-weight:600" id="outTitle"></summary>
+      <p class="meta">Test, demo and your own accounts are left out of every number above. Nothing is deleted.</p>
+      <table><tbody id="outRows"></tbody></table>
+    </details>
   </section>
 </div>
 <script>
@@ -128,7 +134,14 @@
       <td>${ago(u.last_active)}</td>
       <td class="hide-sm">${esc(u.signed_in_with)}</td>
       <td><span class="badge ${u.plan === "subscription" || u.plan === "promo" ? "pro" : ""}">${PLAN[u.plan] || u.plan}</span></td>
-    </tr>`).join("") : `<tr><td colspan="6" style="color:var(--muted)">No one matches.</td></tr>`;
+      <td><button class="small" type="button" data-hide="${esc(u.user_id)}" title="Leave this account out of the report">Hide</button></td>
+    </tr>`).join("") : `<tr><td colspan="7" style="color:var(--muted)">No one matches.</td></tr>`;
+    const out = d.left_out || [];
+    $("outTitle").textContent = `Left out of the report (${out.length})`;
+    $("outRows").innerHTML = out.map((u) => `<tr>
+      <td>${esc(u.name || "No name")}</td><td class="email">${esc(u.email || "Hidden email")}</td><td>${esc(u.reason)}</td>
+      <td>${u.can_unhide ? `<button class="small" type="button" data-unhide="${esc(u.user_id)}">Show again</button>` : ""}</td>
+    </tr>`).join("") || `<tr><td style="color:var(--muted)">None</td></tr>`;
   }
 
   $("login").addEventListener("submit", async (e) => {
@@ -147,6 +160,19 @@
   });
   $("logout").onclick = async () => { await fetch("/api/owner/logout", { method: "POST", credentials: "same-origin" }); data = null; show("login"); };
   $("refresh").onclick = load;
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-hide],[data-unhide]");
+    if (!b) return;
+    const hide = b.hasAttribute("data-hide");
+    const id = b.getAttribute(hide ? "data-hide" : "data-unhide");
+    if (hide && !confirm("Leave this account out of the report? You can show it again from the list at the bottom.")) return;
+    b.disabled = true;
+    const r = await fetch(`/api/owner/users/${encodeURIComponent(id)}/hide`, { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hidden: hide }) });
+    if (r.status === 401) return show("login");
+    if (!r.ok) { b.disabled = false; $("dashErr").textContent = "Couldn't update that account. Try again."; return; }
+    load();
+  });
   $("q").oninput = () => data && render();
   document.querySelectorAll(".chip").forEach((b) => b.onclick = () => {
     filter = b.dataset.f;

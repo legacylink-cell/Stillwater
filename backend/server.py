@@ -326,7 +326,32 @@ def _owner_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def _same_origin(request: Request):
+    # The page is only ever used from its own address; refuse requests sent from any other website.
+    origin = request.headers.get("origin")
+    if origin and origin.split("://", 1)[-1] != request.headers.get("host", ""):
+        raise HTTPException(status_code=403, detail="Not allowed")
+
+
+# Accounts left out of the Users report: test/demo emails, the owner's own accounts, and anyone hidden by hand.
+TEST_EMAIL_DOMAINS = {"example.com", "test.com", "stillwater.test", "stillwater.app"}
+
+
+def _test_reason(u: dict) -> Optional[str]:
+    if u.get("report_hidden"):
+        return "Hidden by you"
+    if is_admin_doc(u):
+        return "Your account"
+    email = (u.get("email") or "").lower()
+    local, _, domain = email.partition("@")
+    if u.get("user_id", "").startswith("user_test") or domain in TEST_EMAIL_DOMAINS or domain.endswith((".test", ".invalid")) \
+            or local.startswith("test"):
+        return "Test account"
+    return None
+
+
 async def require_owner(request: Request):
+    _same_origin(request)
     token = request.cookies.get(OWNER_COOKIE)
     row = await db.owner_sessions.find_one({"token_hash": _owner_hash(token)}) if token else None
     if not row or row["expires_at"].replace(tzinfo=timezone.utc) <= now_utc():
@@ -340,7 +365,8 @@ async def owner_page():
 
 
 @api_router.post("/owner/login")
-async def owner_login(body: OwnerLoginBody):
+async def owner_login(body: OwnerLoginBody, request: Request):
+    _same_origin(request)
     expected = os.environ.get("OWNER_DASHBOARD_PASSWORD", "")
     if not expected:
         raise HTTPException(status_code=503, detail="The owner password hasn't been set yet.")
@@ -370,6 +396,7 @@ async def owner_login(body: OwnerLoginBody):
 
 @api_router.post("/owner/logout")
 async def owner_logout(request: Request):
+    _same_origin(request)
     token = request.cookies.get(OWNER_COOKIE)
     if token:
         await db.owner_sessions.delete_one({"token_hash": _owner_hash(token)})
@@ -384,7 +411,15 @@ async def owner_users(request: Request):
     Never returns About me answers, notes, check-ins or kids' details."""
     await require_owner(request)
     users = await db.users.find({}, {"_id": 0, "user_id": 1, "name": 1, "email": 1, "created_at": 1, "last_active": 1,
-                                     "apple_sub": 1, "promo_premium_until": 1}).sort("created_at", -1).to_list(5000)
+                                     "apple_sub": 1, "promo_premium_until": 1, "report_hidden": 1}).sort("created_at", -1).to_list(5000)
+    left_out = []
+    for u in users:
+        reason = _test_reason(u)
+        if reason:
+            left_out.append({"user_id": u["user_id"], "name": u.get("name") or "", "email": u.get("email"), "reason": reason,
+                             "can_unhide": reason == "Hidden by you"})
+    out_ids = {x["user_id"] for x in left_out}
+    users = [u for u in users if u["user_id"] not in out_ids]
     # Accounts from before "last active" was recorded: use their latest sign-in, session or check-in instead.
     latest: dict = {}
     for coll, field in ((db.user_sessions, "created_at"), (db.med_sessions, "completed_at"), (db.checkins, "created_at"), (db.scripts, "created_at")):
@@ -422,8 +457,22 @@ async def owner_users(request: Request):
     return {
         "total": len(rows), "new_7d": since(7, "created_at"), "active_7d": since(7, "last_active"), "active_30d": since(30, "last_active"),
         "subscribers": sum(r["plan"] == "subscription" for r in rows), "promo": sum(r["plan"] == "promo" for r in rows),
-        "users": rows,
+        "users": rows, "left_out": left_out,
     }
+
+
+class OwnerHideBody(BaseModel):
+    hidden: bool
+
+
+@api_router.post("/owner/users/{user_id}/hide")
+async def owner_hide_user(user_id: str, body: OwnerHideBody, request: Request):
+    """Leave an account out of the Users report (or bring it back). Nothing is deleted."""
+    await require_owner(request)
+    res = await db.users.update_one({"user_id": user_id}, {"$set": {"report_hidden": body.hidden}})
+    if not res.matched_count:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"ok": True}
 
 
 def month_start() -> datetime:
