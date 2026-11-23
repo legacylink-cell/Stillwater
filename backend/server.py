@@ -1,6 +1,8 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 import asyncio
+import hashlib
+import hmac
 import random
 import re
 import secrets
@@ -8,6 +10,7 @@ import time
 import bcrypt
 import jwt
 import lameenc
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, OperationFailure
 from bson import ObjectId
 from dotenv import load_dotenv
@@ -308,11 +311,78 @@ async def admin_revoke_promo(body: RevokeBody, request: Request):
     return {"ok": True}
 
 
-@api_router.get("/admin/users")
-async def admin_users(request: Request):
-    """Owner-only: headline numbers plus a simple list (name, email, sign-up, last active, Premium).
+# ---------- Owner web page (/api/owner): private Users page, opened in a browser with the owner password ----------
+OWNER_COOKIE = "owner_session"
+OWNER_SESSION_HOURS = 12
+OWNER_MAX_FAILURES = 10  # wrong passwords (from anywhere) before a 15-minute lock
+OWNER_PAGE = Path(__file__).parent / "owner_page.html"
+
+
+class OwnerLoginBody(BaseModel):
+    password: str = Field(min_length=1, max_length=1024)
+
+
+def _owner_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+async def require_owner(request: Request):
+    token = request.cookies.get(OWNER_COOKIE)
+    row = await db.owner_sessions.find_one({"token_hash": _owner_hash(token)}) if token else None
+    if not row or row["expires_at"].replace(tzinfo=timezone.utc) <= now_utc():
+        raise HTTPException(status_code=401, detail="Please sign in")
+
+
+@api_router.get("/owner", response_class=HTMLResponse)
+async def owner_page():
+    return HTMLResponse(OWNER_PAGE.read_text(), headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow",
+                                                        "X-Frame-Options": "DENY"})
+
+
+@api_router.post("/owner/login")
+async def owner_login(body: OwnerLoginBody):
+    expected = os.environ.get("OWNER_DASHBOARD_PASSWORD", "")
+    if not expected:
+        raise HTTPException(status_code=503, detail="The owner password hasn't been set yet.")
+    t = now_utc()
+    lock = await db.owner_login_limits.find_one({"key": "owner"})
+    if lock and lock.get("blocked_until") and lock["blocked_until"].replace(tzinfo=timezone.utc) > t:
+        raise HTTPException(status_code=429, detail="Too many wrong passwords. Try again in 15 minutes.")
+    if not hmac.compare_digest(body.password.encode(), expected.encode()):
+        if lock and lock.get("window_end") and lock["window_end"].replace(tzinfo=timezone.utc) <= t:
+            await db.owner_login_limits.delete_one({"key": "owner"})
+        row = await db.owner_login_limits.find_one_and_update(
+            {"key": "owner"}, {"$inc": {"failures": 1}, "$setOnInsert": {"window_end": t + timedelta(minutes=15)}},
+            upsert=True, return_document=ReturnDocument.AFTER)
+        if row["failures"] >= OWNER_MAX_FAILURES:
+            await db.owner_login_limits.update_one({"key": "owner"}, {"$set": {"blocked_until": t + timedelta(minutes=15), "failures": 0,
+                                                                              "window_end": t + timedelta(minutes=15)}})
+        raise HTTPException(status_code=401, detail="That password isn't right.")
+    await db.owner_login_limits.delete_one({"key": "owner"})
+    raw = secrets.token_urlsafe(32)
+    await db.owner_sessions.insert_one({"token_hash": _owner_hash(raw), "created_at": t,
+                                        "expires_at": t + timedelta(hours=OWNER_SESSION_HOURS)})
+    resp = Response(content='{"ok":true}', media_type="application/json", headers={"Cache-Control": "no-store"})
+    resp.set_cookie(OWNER_COOKIE, raw, max_age=OWNER_SESSION_HOURS * 3600, httponly=True, secure=True,
+                    samesite="strict", path="/api/owner")
+    return resp
+
+
+@api_router.post("/owner/logout")
+async def owner_logout(request: Request):
+    token = request.cookies.get(OWNER_COOKIE)
+    if token:
+        await db.owner_sessions.delete_one({"token_hash": _owner_hash(token)})
+    resp = Response(content='{"ok":true}', media_type="application/json")
+    resp.delete_cookie(OWNER_COOKIE, path="/api/owner")
+    return resp
+
+
+@api_router.get("/owner/users")
+async def owner_users(request: Request):
+    """Headline numbers plus a simple list (name, email, sign-up, last active, Premium).
     Never returns About me answers, notes, check-ins or kids' details."""
-    await require_admin(request)
+    await require_owner(request)
     users = await db.users.find({}, {"_id": 0, "user_id": 1, "name": 1, "email": 1, "created_at": 1, "last_active": 1,
                                      "apple_sub": 1, "promo_premium_until": 1}).sort("created_at", -1).to_list(5000)
     # Accounts from before "last active" was recorded: use their latest sign-in, session or check-in instead.

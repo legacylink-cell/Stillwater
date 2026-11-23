@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Stillwater · Users</title>
+<style>
+  :root { --bg:#F9F6F0; --card:#F0EBE1; --ink:#2C2A28; --ink2:#5C5852; --muted:#8A857D; --brand:#6B7F6A; --line:#E3DDD1; --err:#9E4F44; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 32px; margin: 0; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px; }
+  .sub { color: var(--ink2); margin: 4px 0 0; }
+  button { font: inherit; cursor: pointer; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 10px 18px; min-height: 44px; }
+  button.primary { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 600; }
+  .login { max-width: 380px; margin: 12vh auto 0; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px; display:flex; flex-direction:column; gap:14px; }
+  input { font: inherit; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); min-height: 48px; }
+  .err { color: var(--err); font-weight: 600; min-height: 1.4em; margin: 0; }
+  .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom: 20px; }
+  .stat { background: var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .stat b { display:block; font-family: Georgia, serif; font-weight:400; font-size: 30px; }
+  .stat span { color: var(--ink2); font-size: 13px; font-weight: 600; }
+  .tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom: 8px; }
+  .tools input { flex: 1 1 240px; width:auto; }
+  .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .meta { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
+  table { width:100%; border-collapse: collapse; background:#fff; border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  th, td { text-align:left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--card); cursor: pointer; user-select:none; }
+  tr:last-child td { border-bottom: 0; }
+  .email { color: var(--ink2); word-break: break-all; }
+  .badge { display:inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--card); color: var(--ink2); }
+  .badge.pro { background: var(--brand); color:#fff; }
+  .hidden { display:none !important; }
+  @media (max-width: 640px) { .hide-sm { display:none; } th, td { padding: 10px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form id="login" class="login hidden" autocomplete="on">
+    <h1>Stillwater</h1>
+    <p class="sub">Private owner page. Enter your password to see your users.</p>
+    <input id="pw" type="password" name="password" autocomplete="current-password" placeholder="Owner password" required>
+    <p id="loginErr" class="err" role="alert"></p>
+    <button class="primary" type="submit" id="loginBtn">Sign in</button>
+  </form>
+
+  <section id="dash" class="hidden">
+    <div class="top">
+      <div>
+        <h1>Users</h1>
+        <p class="sub">Who uses Stillwater. Private notes and kids' details are never shown.</p>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button id="refresh" type="button">Refresh</button>
+        <button id="logout" type="button">Sign out</button>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search name or email" autocomplete="off">
+      <button class="chip on" data-f="all" type="button">Everyone</button>
+      <button class="chip" data-f="premium" type="button">Premium</button>
+      <button class="chip" data-f="active" type="button">Active this week</button>
+    </div>
+    <p class="meta" id="count"></p>
+    <table>
+      <thead><tr>
+        <th data-k="name">Name</th><th data-k="email">Email</th><th data-k="created_at">Joined</th>
+        <th data-k="last_active">Last active</th><th data-k="signed_in_with" class="hide-sm">Sign-in</th><th data-k="plan">Plan</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="dashErr" class="err" role="alert"></p>
+  </section>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const PLAN = { subscription: "Subscriber", promo: "Promo code", free: "Free", unknown: "Not sure" };
+  let data = null, filter = "all", sortKey = "created_at", sortDir = -1;
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—";
+  const ago = (iso) => {
+    if (!iso) return "Never";
+    const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 60) return "Just now";
+    if (m < 1440) return Math.floor(m / 60) + "h ago";
+    const d = Math.floor(m / 1440);
+    return d === 1 ? "Yesterday" : d < 30 ? d + " days ago" : fmt(iso);
+  };
+
+  function show(which) {
+    $("login").classList.toggle("hidden", which !== "login");
+    $("dash").classList.toggle("hidden", which !== "dash");
+    if (which === "login") $("pw").focus();
+  }
+
+  async function load() {
+    $("dashErr").textContent = "";
+    const r = await fetch("/api/owner/users", { credentials: "same-origin", cache: "no-store" });
+    if (r.status === 401) return show("login");
+    if (!r.ok) { show("dash"); $("dashErr").textContent = "Couldn't load users. Try Refresh."; return; }
+    data = await r.json();
+    show("dash");
+    render();
+  }
+
+  function render() {
+    const d = data;
+    $("stats").innerHTML = [
+      ["Total users", d.total], ["New this week", d.new_7d], ["Active this week", d.active_7d],
+      ["Active this month", d.active_30d], ["Subscribers", d.subscribers], ["Promo Premium", d.promo],
+    ].map(([l, n]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
+    const s = $("q").value.trim().toLowerCase();
+    const rows = d.users.filter((u) =>
+      (filter === "all" || (filter === "premium" ? (u.plan === "subscription" || u.plan === "promo") : u.active_7d)) &&
+      (!s || (u.name || "").toLowerCase().includes(s) || (u.email || "").toLowerCase().includes(s))
+    ).sort((a, b) => String(a[sortKey] ?? "").localeCompare(String(b[sortKey] ?? "")) * sortDir);
+    $("count").textContent = `Showing ${rows.length} of ${d.total}`;
+    $("rows").innerHTML = rows.length ? rows.map((u) => `<tr>
+      <td>${esc(u.name || "No name")}</td>
+      <td class="email">${esc(u.email || "Hidden email")}</td>
+      <td>${fmt(u.created_at)}</td>
+      <td>${ago(u.last_active)}</td>
+      <td class="hide-sm">${esc(u.signed_in_with)}</td>
+      <td><span class="badge ${u.plan === "subscription" || u.plan === "promo" ? "pro" : ""}">${PLAN[u.plan] || u.plan}</span></td>
+    </tr>`).join("") : `<tr><td colspan="6" style="color:var(--muted)">No one matches.</td></tr>`;
+  }
+
+  $("login").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("loginErr").textContent = "";
+    $("loginBtn").disabled = true;
+    try {
+      const r = await fetch("/api/owner/login", { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("pw").value }) });
+      $("pw").value = "";
+      if (r.ok) return load();
+      const j = await r.json().catch(() => ({}));
+      $("loginErr").textContent = j.detail || "Couldn't sign in.";
+    } catch { $("loginErr").textContent = "Couldn't reach Stillwater. Check your connection."; }
+    finally { $("loginBtn").disabled = false; }
+  });
+  $("logout").onclick = async () => { await fetch("/api/owner/logout", { method: "POST", credentials: "same-origin" }); data = null; show("login"); };
+  $("refresh").onclick = load;
+  $("q").oninput = () => data && render();
+  document.querySelectorAll(".chip").forEach((b) => b.onclick = () => {
+    filter = b.dataset.f;
+    document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === b));
+    render();
+  });
+  document.querySelectorAll("th[data-k]").forEach((th) => th.onclick = () => {
+    sortDir = sortKey === th.dataset.k ? -sortDir : 1; sortKey = th.dataset.k; render();
+  });
+  load().catch(() => show("login"));
+})();
+</script>
+</body>
+</html>

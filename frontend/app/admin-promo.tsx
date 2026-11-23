@@ -95,14 +95,6 @@ export default function AdminPromo() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => { list.refetch(); usage.refetch(); }} tintColor={colors.brandPrimary} />}
       >
-        <Press testID="admin-users-link" style={[styles.card, styles.row]} onPress={() => router.push("/admin-users")}>
-          <Feather name="users" size={20} color={colors.brandPrimary} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.cardTitle}>Users</Text>
-            <Text style={styles.meta}>How many people use Stillwater, and who they are</Text>
-          </View>
-          <Feather name="chevron-right" size={20} color={colors.muted} />
-        </Press>
         <View style={styles.card} testID="admin-voice-usage">
           <Text style={styles.cardTitle}>Voice usage (ElevenLabs)</Text>
           {usage.data ? (
