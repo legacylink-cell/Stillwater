@@ -328,9 +328,17 @@ def _owner_hash(token: str) -> str:
 
 def _same_origin(request: Request):
     # The page is only ever used from its own address; refuse requests sent from any other website.
+    # Browsers mark their own requests with Sec-Fetch-Site; behind the live proxy the Host header can differ from
+    # the address in the browser, so the Origin is checked against both Host and X-Forwarded-Host.
+    site = request.headers.get("sec-fetch-site")
+    if site in ("same-origin", "none"):
+        return
     origin = request.headers.get("origin")
-    if origin and origin.split("://", 1)[-1] != request.headers.get("host", ""):
-        raise HTTPException(status_code=403, detail="Not allowed")
+    if not origin and not site:
+        return
+    hosts = {request.headers.get("host", ""), *request.headers.get("x-forwarded-host", "").split(",")}
+    if not origin or origin.split("://", 1)[-1].strip() not in {h.strip() for h in hosts if h}:
+        raise HTTPException(status_code=403, detail="Please open this page from its own link.")
 
 
 # Accounts left out of the Users report: test/demo emails, the owner's own accounts, and anyone hidden by hand.
