@@ -1398,6 +1398,17 @@ async def download_store_kit():
     return FileResponse(STORE_KIT, media_type="application/zip", filename=STORE_KIT.name)
 
 
+WEBSITE_KIT = Path("/app/store_assets/website.zip")
+
+
+@api_router.get("/download/website-images.zip")
+async def download_website_images():
+    """Images for stillwatercalmandsleep.com for the owner to download."""
+    if not WEBSITE_KIT.exists():
+        raise HTTPException(404, "Not available")
+    return FileResponse(WEBSITE_KIT, media_type="application/zip", filename="stillwater-website-images.zip")
+
+
 @api_router.get("/artwork.png")
 async def artwork():
     """Stillwater artwork for the iPhone lock screen / Control Center player."""
@@ -1417,7 +1428,7 @@ LEGAL_PAGES = {
 <p><b>How do I change the guide voice?</b> Tap the "Voice" chip on the create or session screen, or go to Profile → Guide voice.</p>
 <p><b>How do I turn off AI features?</b> Profile → Privacy → turn off "AI meditations &amp; voice".</p>
 <p><b>How do I delete my account?</b> Profile → Delete account. This permanently erases your data.</p>
-<p>Read our <a href="https://venerable-starlight-b788fa.netlify.app/">Privacy Policy</a> and <a href="https://superb-kashata-d4b6b1.netlify.app/">Terms of Use</a>.</p>
+<p>Read our <a href="https://stillwatercalmandsleep.com/privacy">Privacy Policy</a> and <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Terms of Use</a>.</p>
 """),
     "privacy": ("Privacy Policy", f"""
 <p>Stillwater ("we") helps you meditate, breathe and wind down. This policy explains what we collect and why.</p>

@@ -6,7 +6,7 @@ import Purchases, { type PurchasesPackage } from "react-native-purchases";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Press } from "@/src/components/press";
-import { APPLE_EULA_URL, openLink, PRIVACY_URL, TERMS_URL } from "@/src/legal";
+import { APPLE_EULA_URL, openLink, PRIVACY_URL } from "@/src/legal";
 import { isTestStore, REVENUECAT_ENTITLEMENT_IDENTIFIER, useSubscription } from "@/src/revenuecat";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -241,10 +241,6 @@ export default function Paywall() {
           <Text style={styles.legal}>·</Text>
           <Press testID="paywall-privacy-link" style={styles.link} onPress={() => openLink(PRIVACY_URL)}>
             <Text style={styles.linkText}>Privacy Policy</Text>
-          </Press>
-          <Text style={styles.legal}>·</Text>
-          <Press testID="paywall-terms-link" style={styles.link} onPress={() => openLink(TERMS_URL)}>
-            <Text style={styles.linkText}>Terms</Text>
           </Press>
         </View>
       </View>

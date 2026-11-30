@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAiConsent } from "@/src/ai-consent";
 import { api, tzOffset, type Stats, type Usage } from "@/src/api";
 import { useAuth } from "@/src/auth";
-import { contactSupport, openLink, PRIVACY_URL, TERMS_URL } from "@/src/legal";
+import { contactSupport, openLink, PRIVACY_URL, TERMS_URL, WEBSITE_URL } from "@/src/legal";
 import { Press } from "@/src/components/press";
 import { Reminders } from "@/src/components/reminders-settings";
 import { FREE_FOR_ALL, previewUnlockAvailable, useSubscription } from "@/src/revenuecat";
@@ -199,6 +199,7 @@ export default function Profile() {
         <Text style={styles.section}>Help & legal</Text>
         <View style={[styles.list, { marginTop: 0 }]}>
           {([
+            ["globe", "Stillwater website", "profile-website-row", () => openLink(WEBSITE_URL)],
             ["help-circle", "Contact support", "profile-support-row", contactSupport],
             ["shield", "Privacy Policy", "profile-privacy-row", () => openLink(PRIVACY_URL)],
             ["file-text", "Terms of Use", "profile-terms-row", () => openLink(TERMS_URL)],
