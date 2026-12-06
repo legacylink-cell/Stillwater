@@ -1,30 +1,17 @@
-# Stillwater 1.0.3 — Release notes
+# Stillwater — Release notes (latest build)
 
-## What's New (paste into App Store Connect)
+## What's New
 
-A softer, more human Stillwater, made for sleep.
-
-• Sleep now: one tap plays deep Delta sleep sound with soft pads, then fades gently away after 30 minutes.
-• Story series for kids: love a character? Tap Next chapter and their adventure carries on, a new chapter each night. Each chapter opens with a short "Last time…" recap.
-• Mood over the weeks: a gentle chart in Journey shows how your check-ins have felt, week by week.
-• New natural voices: meet Lumiere, calm and soothing. Natasha, Charlotte, Lumiere and Trinity guide your meditations; Charlotte, Lumiere, Mira and Leona tell the kids' bedtime stories.
-• Richer sleep music: real rain, ocean waves, warm piano and soft pads.
-• Lock screen: pause stops everything at once, and each session shows its own nature scene.
-• Reminders that change each day and match what matters to you.
-• Check-in from a reminder now opens instantly.
-• Promo codes: redeem a code in Profile for free Premium.
-• A simpler Today screen, clearer buttons and smoother scrolling and typing.
+• Pick tonight's story style: Surprise me, Mystery, Funny, Magical, Adventure or Cosy.
+• Bedtime stories that surprise: every story now has its own kind of plot, like a small mystery, a secret gift or a tale told by a teacup. Little listeners never know what happens next.
+• A steadier storytelling voice: stories are read at an even, unhurried pace from start to finish, just like a real storyteller.
+• Natasha now reads kids' bedtime stories as well as guiding meditations.
+• A fresh, clean app icon, with a calm night-time version for dark home screens.
+• Small fixes and polish to keep things calm and smooth.
 
 Thank you for practising with Stillwater. If it helps you feel calmer, a rating means the world to us.
 
-## Short version (if you prefer fewer lines)
+## Add if the Lumiere / website build never went to the App Store
 
-• Sleep now: one tap to deep sleep sound that fades out after 30 minutes.
-• Kids story series: a new chapter each night, with a "Last time…" recap.
-• Mood over the weeks: see how your check-ins change in Journey.
-• Warmer, more natural voices and real rain, ocean and piano.
-• Smoother check-ins, lock screen controls and small fixes.
-
-## Promotional text (170 characters max)
-
-New: tap Sleep now for deep sleep sound that fades away, bedtime stories that continue night after night, and a gentle view of your moods over the weeks.
+• Meet Lumiere: a new calm, soothing voice for meditations and bedtime stories.
+• Visit the new Stillwater website from Profile.
