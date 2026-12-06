@@ -18,7 +18,8 @@
         "NSFaceIDUsageDescription": "Unlock Stillwater quickly and privately with Face ID",
         "CFBundleDisplayName": "Stillwater",
         "CFBundleName": "Stillwater"
-      }
+      },
+      "icon": "./assets/Stillwater.icon"
     },
     "android": {
       "adaptiveIcon": {
