@@ -20,6 +20,15 @@ const MOODS = ["Anxious", "Tired", "Restless", "Sad", "Overwhelmed", "Unfocused"
 const DURATIONS = [3, 5, 10, 15];
 const KIDS_MOODS = ["Bedtime", "Worried", "Wiggly", "Big feelings", "Grumpy", "Happy"];
 const KIDS_DURATIONS = [3, 5, 8];
+const STORY_STYLES = [
+  { id: "surprise", label: "Surprise me" },
+  { id: "mystery", label: "Mystery" },
+  { id: "funny", label: "Funny" },
+  { id: "magical", label: "Magical" },
+  { id: "adventure", label: "Adventure" },
+  { id: "cosy", label: "Cosy" },
+] as const;
+type StoryStyle = (typeof STORY_STYLES)[number]["id"];
 
 export default function Generate() {
   const styles = useStyles();
@@ -66,6 +75,15 @@ export default function Generate() {
     return durations.includes(m) ? m : 5;
   });
   const [note, setNote] = useState("");
+  // Kids: tonight's story style, remembered for next time.
+  const [storyStyle, setStoryStyleState] = useState<StoryStyle>("surprise");
+  useEffect(() => {
+    storage.getItem<StoryStyle>("kids_story_style", "surprise").then((s) => s && setStoryStyleState(s));
+  }, []);
+  const setStoryStyle = (s: StoryStyle) => {
+    setStoryStyleState(s);
+    storage.setItem("kids_story_style", s);
+  };
   const [moodHint, setMoodHint] = useState(false);
   const formRef = useRef<KeyboardAwareScrollViewRef>(null);
   const [text, setText] = useState("");
@@ -96,7 +114,7 @@ export default function Generate() {
     setBusy(true);
     try {
       const s = await streamMeditation(
-        { mood: m.toLowerCase(), duration_min: mins, note: n.trim() || undefined, audience: kids ? "kids" : "adult", free_try: freeTry, continue_from: continueFrom || undefined },
+        { mood: m.toLowerCase(), duration_min: mins, note: n.trim() || undefined, audience: kids ? "kids" : "adult", free_try: freeTry, continue_from: continueFrom || undefined, story_style: kids && !continueFrom ? storyStyle : undefined },
         (d) => setText((t) => t + d),
       );
       setScript(s);
@@ -228,6 +246,24 @@ export default function Generate() {
               })}
             </ScrollView>
           </View>
+
+          {kids && !continueFrom ? (
+            <>
+              <Text style={[styles.label, styles.pad, { marginTop: spacing.xl }]}>Tonight’s story style</Text>
+              <View style={styles.chipRowWrap}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+                  {STORY_STYLES.map((s) => {
+                    const active = s.id === storyStyle;
+                    return (
+                      <Press key={s.id} testID={`story-style-${s.id}`} style={[styles.chip, active && styles.chipActive]} onPress={() => setStoryStyle(s.id)}>
+                        <Text style={[styles.chipText, active && { color: colors.onSurfaceInverse }]}>{s.label}</Text>
+                      </Press>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            </>
+          ) : null}
 
           <Text style={[styles.label, styles.pad, { marginTop: spacing.xl }]}>
             {kids ? "Child's name or favourite thing (optional)" : "Anything on your mind? (optional)"}

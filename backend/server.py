@@ -153,6 +153,7 @@ class GenerateRequest(BaseModel):
     audience: Audience = "adult"
     free_try: bool = False  # client sets it for non-subscribers; server enforces FREE_TRIES
     continue_from: Optional[str] = Field(default=None, max_length=64)  # kids story series: write the next chapter
+    story_style: Optional[Literal["surprise", "mystery", "funny", "magical", "adventure", "cosy"]] = None  # kids only
 
 
 FREE_TRIES = 3        # AI meditations a free user can try (lifetime)
@@ -984,13 +985,29 @@ STORY_TONES = ["quietly funny, with one gentle joke", "poetic and wondering", "w
 STORY_OPENINGS = ["open with a line of dialogue", "open with an unusual sound", "open with a question the character asks",
                   "open in the middle of something already happening", "open by describing the weather in a surprising way",
                   "open with a small, curious fact about the main character", "open with a list of three odd things"]
+# Story styles parents can pick. Each narrows the story shapes (by their opening words) and sets the tone.
+STORY_STYLES = {
+    "mystery": {"tone": "curious and clever, with a gentle puzzle the listener can try to solve",
+                "shapes": ("a small mystery", "a lost-and-found", "a letter", "a misunderstanding")},
+    "funny": {"tone": "quietly funny and silly, with a few gentle jokes and funny sounds, but calm by the end",
+              "shapes": ("swapped places", "a misunderstanding", "a problem to fix", "a counting tale", "a teaching moment")},
+    "magical": {"tone": "dreamy and magical, full of soft wonder",
+                "shapes": ("a wish", "a celebration", "told by an object", "a backwards story", "a small fear")},
+    "adventure": {"tone": "brave and curious, gently exciting in the middle and calm at the end",
+                  "shapes": ("a journey home", "a collection", "a letter", "a problem to fix", "a lost-and-found")},
+    "cosy": {"tone": "warm, homely and snug",
+             "shapes": ("a gift", "a celebration", "a teaching moment", "a small fear", "told by an object")},
+}
 
 
-async def fresh_story_brief(uid: str) -> tuple:
-    """Make every story new for this family: avoid their past titles and pick a guide + place they haven't had lately."""
+async def fresh_story_brief(uid: str, style: Optional[str] = None) -> tuple:
+    """Make every story new for this family: avoid their past titles and pick a guide + place they haven't had lately.
+    A chosen story style narrows the shapes and sets the tone; "surprise" (or none) keeps everything open."""
     past = await db.scripts.find({"user_id": uid, "audience": "kids"}, {"_id": 0, "title": 1, "brief": 1, "content": 1}) \
         .sort("created_at", -1).to_list(40)
     recent = [p["brief"].split("|") for p in past if p.get("brief") and "|" in p["brief"]]
+    chosen = STORY_STYLES.get(style or "")
+    shapes = [s for s in STORY_SHAPES if s.startswith(chosen["shapes"])] if chosen else STORY_SHAPES
 
     def pick(options: list, idx: int, keep: int):
         used = {r[idx] for r in recent[:keep] if len(r) > idx}
@@ -999,13 +1016,14 @@ async def fresh_story_brief(uid: str) -> tuple:
     # Guide, place, story shape, point of view and opening each rotate on their own.
     guide = pick(STORY_GUIDES, 0, len(STORY_GUIDES) - 1)
     place = pick(STORY_PLACES, 1, len(STORY_PLACES) - 1)
-    shape = pick(STORY_SHAPES, 2, len(STORY_SHAPES) - 1)
+    shape = pick(shapes, 2, max(len(shapes) - 1, 0))
     pov = pick(STORY_POVS, 3, 2)
     opening = pick(STORY_OPENINGS, 4, 4)
-    tone = random.choice(STORY_TONES)
+    tone = chosen["tone"] if chosen else random.choice(STORY_TONES)
     titles = [p["title"] for p in past if p.get("title")][:30]
     out = (f" Story blueprint. Main character: {guide}. Setting: {place}. Shape: {shape}. Point of view: {pov}. "
-           f"Tone: {tone}. Opening: {opening}. Give the main character a fresh name and a quirk of their own.")
+           f"Tone: {tone}. Opening: {opening} (this is for the first sentence of the story itself, after the title line; "
+           f"always write the short title on its own first line). Give the main character a fresh name and a quirk of their own.")
     if titles:
         out += (" It must be completely different from these earlier stories (no repeated titles, characters, places or "
                 "plots): " + "; ".join(titles) + ".")
@@ -1061,7 +1079,7 @@ async def generate_script(body: GenerateRequest, request: Request):
                        f"'{parent['title']}' and began: {parent['content'][:700]} Earlier chapter titles: "
                        + "; ".join(e["title"] for e in earlier) + ".")
         else:
-            extra, brief = await fresh_story_brief(user.user_id)
+            extra, brief = await fresh_story_brief(user.user_id, body.story_style)
             prompt += extra
     else:
         prompt = f"Mood right now: {body.mood}. Duration: {body.duration_min} minutes."

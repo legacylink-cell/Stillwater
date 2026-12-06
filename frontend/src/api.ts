@@ -94,7 +94,7 @@ export class LimitError extends Error {
 }
 
 export async function streamMeditation(
-  body: { mood: string; duration_min: number; note?: string; audience?: "adult" | "kids"; free_try?: boolean; continue_from?: string },
+  body: { mood: string; duration_min: number; note?: string; audience?: "adult" | "kids"; free_try?: boolean; continue_from?: string; story_style?: string },
   onDelta: (text: string) => void,
 ): Promise<Script> {
   const res = await expoFetch(`${API_URL}/meditations/generate`, {

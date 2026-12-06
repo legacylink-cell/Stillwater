@@ -1,7 +1,8 @@
 {
-  "fill": {
-    "solid": "srgb:0.4902,0.5608,0.4784,1.00000"
-  },
+  "fill-specializations": [
+    { "value": { "solid": "srgb:0.4902,0.5608,0.4784,1.00000" } },
+    { "appearance": "dark", "value": { "solid": "srgb:0.1176,0.1569,0.2510,1.00000" } }
+  ],
   "groups": [
     {
       "name": "Feather",
