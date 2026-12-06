@@ -3,7 +3,7 @@ export type VoiceId = "natasha" | "charlotte" | "leona" | "mira" | "trinity" | "
 // Real, human ElevenLabs voices. "adults" guide meditations, "kids" read Kids stories, "both" appear in each list.
 type For = "adults" | "kids" | "both";
 export const VOICES: { id: VoiceId; name: string; desc: string; for: For }[] = [
-  { id: "natasha", name: "Natasha", desc: "Gentle and warm, made for meditation", for: "adults" },
+  { id: "natasha", name: "Natasha", desc: "Gentle and warm, made for meditation", for: "both" },
   { id: "charlotte", name: "Charlotte", desc: "Meditation and relaxation, soft and steady", for: "both" },
   { id: "lumiere", name: "Lumiere", desc: "Calm, soothing and meditative", for: "both" },
   { id: "trinity", name: "Trinity", desc: "Slow and soothing, made for sleep", for: "adults" },

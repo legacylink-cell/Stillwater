@@ -855,13 +855,19 @@ SYSTEM_PROMPT = (
 )
 
 KIDS_PROMPT = (
-    "You are a gentle, playful storyteller who helps children aged 4 to 10 feel calm. Write a short calming "
-    "story-meditation spoken directly to the child ('you'). Use simple words and short sentences, a friendly animal "
-    "or nature guide, soft imagination, and 2 or 3 easy breathing moments (like 'smell the flower... now blow out "
-    "the candle...'). Nothing scary, sad or exciting. End softly and kindly. Output format: first line is a short "
-    "story title (max 6 words, no quotes, no prefix). Then a blank line. Then short paragraphs. Plain text only, "
-    "no markdown, no headings, no emojis. Use '...' for gentle pauses. "
-    "Length: roughly 80 words per minute of requested duration, capped at 600 words."
+    "You are a gifted children's author writing a calm bedtime story for children aged 4 to 10. Each story must feel "
+    "like it came from a different book: follow the story blueprint you are given exactly (its shape, point of view, "
+    "tone and opening), so the listener cannot guess what happens next. Real stories have a small surprise, a "
+    "character who wants something, and an ending that follows from that particular story, not a general lesson. "
+    "Avoid stock bedtime formulas: do not open with 'Once upon a time' or 'Close your eyes', do not make every story a "
+    "walk with a guide who tells you to breathe, do not end with the character simply falling asleep under the stars "
+    "unless the blueprint asks for it, and do not repeat phrases like 'soft and slow', 'cosy and warm' or 'as light as "
+    "a feather'. Fold one or two calming breaths into the action itself (blowing on a dandelion, a sail filling with "
+    "air, cooling cocoa) rather than as instructions. Simple words, short sentences, gentle and safe: nothing scary, "
+    "sad or loud, and wind down in the last paragraphs so the child is ready to sleep. Output format: first line is "
+    "a short story title (max 6 words, no quotes, no prefix). Then a blank line. Then paragraphs of 3 to 5 sentences "
+    "each (never one-line paragraphs). Plain text only, no markdown, no headings, no emojis. Use '...' only for a few "
+    "real pauses. Length: roughly 80 words per minute of requested duration, capped at 600 words."
 )
 
 
@@ -952,24 +958,61 @@ STORY_PLACES = ["a moonlit meadow", "a quiet harbour", "a treehouse in the rain"
                 "a coral reef at dusk", "a hot-air balloon above the clouds", "a sleepy desert oasis", "a lighthouse",
                 "a mossy riverbank", "a cottage garden at night", "a mountain lake", "a library of dreams", "a bamboo grove",
                 "a bakery at bedtime", "a sailboat on a calm sea", "a starlit rooftop", "a firefly-lit pond", "an orchard in autumn"]
+# How the story is built. Each family rotates through these so stories never follow the same rhythm.
+STORY_SHAPES = [
+    "a small mystery: a strange, gentle clue (a sound, a footprint, a glow) is followed until its cosy explanation is found",
+    "a lost-and-found: something precious goes missing and is found somewhere unexpected and funny",
+    "a gift: the main character secretly makes a present for a friend, and something goes a little wrong first",
+    "swapped places: two very different characters swap jobs or homes for one evening and learn what the other loves",
+    "a collection: the character gathers several special things one by one, each from a different little place",
+    "a problem to fix: a tiny problem in the neighbourhood (a squeaky gate, a stuck kite) is solved in a clever way",
+    "a letter or message arrives and leads somewhere: the story follows who sent it and why",
+    "told by an object: the narrator is an everyday thing (a teacup, a lantern, a boot) watching one evening",
+    "a backwards story: begin at the peaceful ending, then go back and tell how everyone got there",
+    "a celebration being prepared: the whole place quietly gets ready for a night-time festival, with one surprise",
+    "a misunderstanding: one character thinks something is happening, but the truth is different and sweet",
+    "a small fear made friendly: the character is unsure about something new and slowly discovers it is kind",
+    "a journey home: the character is far from home at dusk and finds the way back with help from unlikely friends",
+    "a wish: a modest wish is made and comes true in a surprising, unexpected form",
+    "a counting tale: something happens once, twice, three times… each time a little different, until the last",
+    "a teaching moment reversed: a young character teaches an older one how to do something",
+]
+STORY_POVS = ["told in the third person about the main character", "told in the first person by the main character",
+              "told to the child as 'you', who becomes part of the story", "told by a wise older narrator who saw it happen"]
+STORY_TONES = ["quietly funny, with one gentle joke", "poetic and wondering", "warm and homely", "curious and clever",
+               "dreamy and a little magical", "like a folk tale from far away"]
+STORY_OPENINGS = ["open with a line of dialogue", "open with an unusual sound", "open with a question the character asks",
+                  "open in the middle of something already happening", "open by describing the weather in a surprising way",
+                  "open with a small, curious fact about the main character", "open with a list of three odd things"]
 
 
 async def fresh_story_brief(uid: str) -> tuple:
     """Make every story new for this family: avoid their past titles and pick a guide + place they haven't had lately."""
-    past = await db.scripts.find({"user_id": uid, "audience": "kids"}, {"_id": 0, "title": 1, "brief": 1}) \
+    past = await db.scripts.find({"user_id": uid, "audience": "kids"}, {"_id": 0, "title": 1, "brief": 1, "content": 1}) \
         .sort("created_at", -1).to_list(40)
     recent = [p["brief"].split("|") for p in past if p.get("brief") and "|" in p["brief"]]
-    # Guides and places each rotate on their own: avoid anything used in this family's recent stories.
-    g_used = {r[0] for r in recent[: len(STORY_GUIDES) - 1]}
-    p_used = {r[1] for r in recent[: len(STORY_PLACES) - 1]}
-    guide = random.choice([g for g in STORY_GUIDES if g not in g_used] or STORY_GUIDES)
-    place = random.choice([pl for pl in STORY_PLACES if pl not in p_used] or STORY_PLACES)
+
+    def pick(options: list, idx: int, keep: int):
+        used = {r[idx] for r in recent[:keep] if len(r) > idx}
+        return random.choice([o for o in options if o not in used] or options)
+
+    # Guide, place, story shape, point of view and opening each rotate on their own.
+    guide = pick(STORY_GUIDES, 0, len(STORY_GUIDES) - 1)
+    place = pick(STORY_PLACES, 1, len(STORY_PLACES) - 1)
+    shape = pick(STORY_SHAPES, 2, len(STORY_SHAPES) - 1)
+    pov = pick(STORY_POVS, 3, 2)
+    opening = pick(STORY_OPENINGS, 4, 4)
+    tone = random.choice(STORY_TONES)
     titles = [p["title"] for p in past if p.get("title")][:30]
-    out = f" This story's guide is {guide} and it takes place in {place}. Invent a brand-new little adventure."
+    out = (f" Story blueprint. Main character: {guide}. Setting: {place}. Shape: {shape}. Point of view: {pov}. "
+           f"Tone: {tone}. Opening: {opening}. Give the main character a fresh name and a quirk of their own.")
     if titles:
         out += (" It must be completely different from these earlier stories (no repeated titles, characters, places or "
                 "plots): " + "; ".join(titles) + ".")
-    return out, f"{guide}|{place}"
+    starts = [re.split(r"(?<=[.!?])\s", p["content"].strip(), 1)[0][:140] for p in past[:8] if p.get("content")]
+    if starts:
+        out += " Do not begin or flow like these recent stories, which started: " + " | ".join(starts) + "."
+    return out, f"{guide}|{place}|{shape}|{pov}|{opening}"
 
 
 @api_router.post("/meditations/generate")
@@ -1138,14 +1181,19 @@ def clean_for_tts(text: str) -> str:
     return re.sub(r"[ \t]+", " ", text).strip()
 
 
-def split_phrases(text: str) -> List[tuple]:
-    """Split into paragraphs (recorded in one take each, so the voice flows like a person speaking),
-    with real silence after each. Very long paragraphs are split at sentence ends."""
+def split_phrases(text: str, min_chars: int = 0) -> List[tuple]:
+    """Split into takes with real silence after each. Short paragraphs are joined with the next one (up to
+    `min_chars`), because very short takes are where the voice speeds up or changes rhythm. Very long
+    paragraphs are split at sentence ends."""
+    paras = [p.strip() for p in re.split(r"\n\s*\n|\n", text) if re.search(r"\w", p)]
+    merged: List[str] = []
+    for para in paras:
+        if merged and len(merged[-1]) < min_chars and len(merged[-1]) + len(para) <= 1200:
+            merged[-1] = f"{merged[-1]}\n\n{para}"
+        else:
+            merged.append(para)
     out = []
-    for para in re.split(r"\n\s*\n|\n", text):
-        para = para.strip()
-        if not re.search(r"\w", para):
-            continue
+    for para in merged:
         chunks, cur = [], ""
         for sent in re.split(r"(?<=[.!?…])\s+", para):
             if cur and len(cur) + len(sent) > 1200:
@@ -1227,11 +1275,13 @@ ELEVEN_SEM = asyncio.Semaphore(3)
 
 
 async def synthesize_eleven(text: str, voice: str, kids: bool) -> bytes:
-    """Each paragraph is one take; previous/next text is sent so tone and rhythm flow across takes."""
-    phrases = split_phrases(text)
+    """Each take is a paragraph or more; previous/next text is sent so tone and rhythm flow across takes.
+    Stories are read in long takes with steady settings, so the pace stays even like a storyteller."""
+    phrases = split_phrases(text, min_chars=550 if kids else 160)
     texts = [p for p, _ in phrases]
-    settings = {"stability": 0.62 if kids else 0.55, "similarity_boost": 0.8, "style": 0.12,
-                "use_speaker_boost": True, "speed": 0.86 if kids else 0.88}
+    # Higher stability and no style exaggeration keep the speed and rhythm the same from start to finish.
+    settings = {"stability": 0.8 if kids else 0.68, "similarity_boost": 0.8, "style": 0.0,
+                "use_speaker_boost": True, "speed": 0.9 if kids else 0.88}
     sem = ELEVEN_SEM  # shared by every narration, so the plan's concurrent-request limit isn't exceeded
     async with httpx.AsyncClient(timeout=120) as client:
         async def one(i: int) -> bytes:
