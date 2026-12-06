@@ -104,7 +104,7 @@ export default function Kids() {
 
         {isSubscribed ? (
           <>
-            <Text style={styles.section}>Favourite stories</Text>
+            <Text style={styles.section}>Favorite stories</Text>
             {favs.data && favs.data.length > 0 ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.xl }} contentContainerStyle={styles.favRow}>
                 {favs.data.map((s) => (

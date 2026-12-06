@@ -8,7 +8,7 @@ A calmer, smarter Stillwater.
 • Sleep music under any frequency: soft pads, gentle piano, rain or ocean, with a timer that fades out softly.
 • The whole Sounds page now scrolls, with the Play button always in reach.
 • Your lock screen now shows each meditation's own nature scene while it plays.
-• Smarter reminders: daily messages change every day and match what matters to you, your kids and your favourite sounds.
+• Smarter reminders: daily messages change every day and match what matters to you, your kids and your favorite sounds.
 • Promo codes: got a code? Redeem it in Profile for free Premium.
 • Writing your own meditation is easier: the Create button stays above the keyboard.
 • A simpler Today screen and smoother scrolling between tabs.

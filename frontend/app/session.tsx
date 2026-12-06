@@ -567,7 +567,7 @@ export default function Session() {
               testID="session-favorite-button"
               style={styles.iconBtn}
               onPress={() => favorite.mutate(!isFav)}
-              accessibilityLabel={isFav ? "Remove from favourites" : "Save to favourites"}
+              accessibilityLabel={isFav ? "Remove from favorites" : "Save to favorites"}
             >
               <Feather name="heart" size={21} color={isFav ? colors.error : colors.onSurface} />
               {isFav ? <View style={styles.favDot} testID="session-favorite-active" /> : null}

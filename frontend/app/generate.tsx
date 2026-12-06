@@ -26,7 +26,7 @@ const STORY_STYLES = [
   { id: "funny", label: "Funny" },
   { id: "magical", label: "Magical" },
   { id: "adventure", label: "Adventure" },
-  { id: "cosy", label: "Cosy" },
+  { id: "cozy", label: "Cozy" },
 ] as const;
 type StoryStyle = (typeof STORY_STYLES)[number]["id"];
 
@@ -78,7 +78,10 @@ export default function Generate() {
   // Kids: tonight's story style, remembered for next time.
   const [storyStyle, setStoryStyleState] = useState<StoryStyle>("surprise");
   useEffect(() => {
-    storage.getItem<StoryStyle>("kids_story_style", "surprise").then((s) => s && setStoryStyleState(s));
+    storage.getItem<string>("kids_story_style", "surprise").then((s) => {
+      const id = s === "cosy" ? "cozy" : s;
+      if (STORY_STYLES.some((x) => x.id === id)) setStoryStyleState(id as StoryStyle);
+    });
   }, []);
   const setStoryStyle = (s: StoryStyle) => {
     setStoryStyleState(s);
@@ -266,7 +269,7 @@ export default function Generate() {
           ) : null}
 
           <Text style={[styles.label, styles.pad, { marginTop: spacing.xl }]}>
-            {kids ? "Child's name or favourite thing (optional)" : "Anything on your mind? (optional)"}
+            {kids ? "Child's name or favorite thing (optional)" : "Anything on your mind? (optional)"}
           </Text>
           <View style={styles.pad}>
             <TextInput

@@ -92,7 +92,7 @@ export default function Paywall() {
       }
     } catch (e: any) {
       if (e?.userCancelled) {
-        setMessage({ text: "Purchase cancelled. You haven't been charged." });
+        setMessage({ text: "Purchase canceled. You haven't been charged." });
         return;
       }
       setMessage({
@@ -232,7 +232,7 @@ export default function Paywall() {
               ? `${selectedTrial}, then ${selected.product.priceString}/${period(selected)}. `
               : `${selected.product.priceString} / ${period(selected)}. `
             : ""}
-          Subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your App Store settings.
+          Subscription renews automatically unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in your App Store settings.
         </Text>
         <View style={styles.links}>
           <Press testID="paywall-eula-link" style={styles.link} onPress={() => openLink(APPLE_EULA_URL)}>

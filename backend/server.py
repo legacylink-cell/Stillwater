@@ -153,7 +153,7 @@ class GenerateRequest(BaseModel):
     audience: Audience = "adult"
     free_try: bool = False  # client sets it for non-subscribers; server enforces FREE_TRIES
     continue_from: Optional[str] = Field(default=None, max_length=64)  # kids story series: write the next chapter
-    story_style: Optional[Literal["surprise", "mystery", "funny", "magical", "adventure", "cosy"]] = None  # kids only
+    story_style: Optional[Literal["surprise", "mystery", "funny", "magical", "adventure", "cozy"]] = None  # kids only
 
 
 FREE_TRIES = 3        # AI meditations a free user can try (lifetime)
@@ -852,7 +852,8 @@ SYSTEM_PROMPT = (
     "Then a blank line. Then the script in short calm paragraphs (2-3 sentences each). Use plain text only, "
     "no markdown, no headings, no bullet points, no emojis. Write in short, simple, spoken phrases (not literary "
     "prose), separated by '...' wherever the listener should pause and breathe. Include gentle breath cues. "
-    "Length: roughly 90 words per minute of requested duration, capped at 700 words."
+    "Length: roughly 90 words per minute of requested duration, capped at 700 words. Write in American English "
+    "spelling and vocabulary only (for example color, favorite, cozy, mom)."
 )
 
 KIDS_PROMPT = (
@@ -862,13 +863,14 @@ KIDS_PROMPT = (
     "character who wants something, and an ending that follows from that particular story, not a general lesson. "
     "Avoid stock bedtime formulas: do not open with 'Once upon a time' or 'Close your eyes', do not make every story a "
     "walk with a guide who tells you to breathe, do not end with the character simply falling asleep under the stars "
-    "unless the blueprint asks for it, and do not repeat phrases like 'soft and slow', 'cosy and warm' or 'as light as "
+    "unless the blueprint asks for it, and do not repeat phrases like 'soft and slow', 'cozy and warm' or 'as light as "
     "a feather'. Fold one or two calming breaths into the action itself (blowing on a dandelion, a sail filling with "
     "air, cooling cocoa) rather than as instructions. Simple words, short sentences, gentle and safe: nothing scary, "
     "sad or loud, and wind down in the last paragraphs so the child is ready to sleep. Output format: first line is "
     "a short story title (max 6 words, no quotes, no prefix). Then a blank line. Then paragraphs of 3 to 5 sentences "
     "each (never one-line paragraphs). Plain text only, no markdown, no headings, no emojis. Use '...' only for a few "
-    "real pauses. Length: roughly 80 words per minute of requested duration, capped at 600 words."
+    "real pauses. Length: roughly 80 words per minute of requested duration, capped at 600 words. Write in American "
+    "English spelling and vocabulary only (for example color, favorite, cozy, mom, pajamas, flashlight)."
 )
 
 
@@ -955,22 +957,22 @@ STORY_GUIDES = ["a sleepy otter", "a kind old owl", "a tiny firefly", "a gentle 
                 "a little fox cub", "a snow hare", "a humming bee", "a baby elephant", "a moon moth", "a dreamy koala",
                 "a shy hedgehog", "a lantern-carrying mouse", "a soft-winged dragonfly", "a big friendly bear", "a seahorse",
                 "a paper-boat captain", "a star-collecting squirrel", "a dozy panda", "a cloud whale", "a garden snail"]
-STORY_PLACES = ["a moonlit meadow", "a quiet harbour", "a treehouse in the rain", "a snowy pine forest", "a lavender field",
+STORY_PLACES = ["a moonlit meadow", "a quiet harbor", "a treehouse in the rain", "a snowy pine forest", "a lavender field",
                 "a coral reef at dusk", "a hot-air balloon above the clouds", "a sleepy desert oasis", "a lighthouse",
                 "a mossy riverbank", "a cottage garden at night", "a mountain lake", "a library of dreams", "a bamboo grove",
-                "a bakery at bedtime", "a sailboat on a calm sea", "a starlit rooftop", "a firefly-lit pond", "an orchard in autumn"]
+                "a bakery at bedtime", "a sailboat on a calm sea", "a starlit rooftop", "a firefly-lit pond", "an apple orchard in the fall"]
 # How the story is built. Each family rotates through these so stories never follow the same rhythm.
 STORY_SHAPES = [
-    "a small mystery: a strange, gentle clue (a sound, a footprint, a glow) is followed until its cosy explanation is found",
+    "a small mystery: a strange, gentle clue (a sound, a footprint, a glow) is followed until its cozy explanation is found",
     "a lost-and-found: something precious goes missing and is found somewhere unexpected and funny",
     "a gift: the main character secretly makes a present for a friend, and something goes a little wrong first",
     "swapped places: two very different characters swap jobs or homes for one evening and learn what the other loves",
     "a collection: the character gathers several special things one by one, each from a different little place",
-    "a problem to fix: a tiny problem in the neighbourhood (a squeaky gate, a stuck kite) is solved in a clever way",
+    "a problem to fix: a tiny problem in the neighborhood (a squeaky gate, a stuck kite) is solved in a clever way",
     "a letter or message arrives and leads somewhere: the story follows who sent it and why",
     "told by an object: the narrator is an everyday thing (a teacup, a lantern, a boot) watching one evening",
     "a backwards story: begin at the peaceful ending, then go back and tell how everyone got there",
-    "a celebration being prepared: the whole place quietly gets ready for a night-time festival, with one surprise",
+    "a celebration being prepared: the whole place quietly gets ready for a nighttime festival, with one surprise",
     "a misunderstanding: one character thinks something is happening, but the truth is different and sweet",
     "a small fear made friendly: the character is unsure about something new and slowly discovers it is kind",
     "a journey home: the character is far from home at dusk and finds the way back with help from unlikely friends",
@@ -980,7 +982,7 @@ STORY_SHAPES = [
 ]
 STORY_POVS = ["told in the third person about the main character", "told in the first person by the main character",
               "told to the child as 'you', who becomes part of the story", "told by a wise older narrator who saw it happen"]
-STORY_TONES = ["quietly funny, with one gentle joke", "poetic and wondering", "warm and homely", "curious and clever",
+STORY_TONES = ["quietly funny, with one gentle joke", "poetic and wondering", "warm and homey", "curious and clever",
                "dreamy and a little magical", "like a folk tale from far away"]
 STORY_OPENINGS = ["open with a line of dialogue", "open with an unusual sound", "open with a question the character asks",
                   "open in the middle of something already happening", "open by describing the weather in a surprising way",
@@ -995,7 +997,7 @@ STORY_STYLES = {
                 "shapes": ("a wish", "a celebration", "told by an object", "a backwards story", "a small fear")},
     "adventure": {"tone": "brave and curious, gently exciting in the middle and calm at the end",
                   "shapes": ("a journey home", "a collection", "a letter", "a problem to fix", "a lost-and-found")},
-    "cosy": {"tone": "warm, homely and snug",
+    "cozy": {"tone": "warm, homey and snug",
              "shapes": ("a gift", "a celebration", "a teaching moment", "a small fear", "told by an object")},
 }
 
@@ -1057,7 +1059,7 @@ async def generate_script(body: GenerateRequest, request: Request):
     if kids:
         prompt = f"Story theme / how the child feels: {body.mood}. Duration: {body.duration_min} minutes."
         if body.note:
-            prompt += f" The child's name or favourite thing (weave it in gently): {body.note}"
+            prompt += f" The child's name or favorite thing (weave it in gently): {body.note}"
         parent = await db.scripts.find_one({"id": body.continue_from, "user_id": user.user_id, "audience": "kids"},
                                            {"_id": 0}) if body.continue_from else None
         if parent:
@@ -1072,7 +1074,7 @@ async def generate_script(body: GenerateRequest, request: Request):
                                             {"_id": 0, "title": 1}).to_list(50)
             brief = parent.get("brief") if "|" in (parent.get("brief") or "") else None
             prompt += (f" This is CHAPTER {chapter} of an ongoing bedtime series. Keep the same main character with the same "
-                       f"name, personality and friends, and the same cosy world, but tell a brand-new gentle adventure that "
+                       f"name, personality and friends, and the same cozy world, but tell a brand-new gentle adventure that "
                        f"happens tonight (never retell earlier chapters). Right after the title, open the story with a "
                        f"short recap of one or two gentle sentences that starts with 'Last time,' and reminds the child "
                        f"what happened in the last chapter, then begin tonight's new adventure. Start the title with 'Chapter {chapter}: '. Last chapter was titled "
@@ -1183,7 +1185,7 @@ TTS_INSTRUCTIONS = (
     "voice assistant; no sing-song rhythm, no rising endings, no emphasis for effect. Just present, kind and human."
 )
 TTS_KIDS_INSTRUCTIONS = (
-    "You are a real mum sitting on the edge of your child's bed at night, reading a bedtime story softly. Read with a "
+    "You are a real mom sitting on the edge of your child's bed at night, reading a bedtime story softly. Read with a "
     "gentle, rhythmic storyteller's cadence, like a lullaby: an even, rocking flow, slightly slower at the end of each "
     "sentence, a little wonder in your voice, small natural breaths, and real pauses at every '...'. Keep the same calm "
     "voice and pace from the first word to the last. Never sound like a performer, narrator or voice assistant; never "

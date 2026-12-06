@@ -14,7 +14,7 @@ const PERKS: { icon: "mic" | "moon" | "heart" | "feather" | "activity"; title: s
   { icon: "mic", title: "Five calm voices", sub: "Every meditation read aloud, slowly, by the voice you like best.", href: "/voices", cta: "Choose a voice" },
   { icon: "feather", title: "Meditations made for you", sub: "Up to 30 new ones a month, shaped by how you feel today.", href: "/generate", cta: "Create one now" },
   { icon: "moon", title: "Bedtime stories for kids", sub: "Gentle, voiced stories and a bedtime routine for little ones.", href: "/kids", cta: "Open Kids" },
-  { icon: "heart", title: "Favourites to keep", sub: "Tap the heart to save any meditation and replay it free, anytime.", href: "/journey", cta: "See your library" },
+  { icon: "heart", title: "Favorites to keep", sub: "Tap the heart to save any meditation and replay it free, anytime.", href: "/journey", cta: "See your library" },
 ];
 
 export default function PremiumWelcome() {

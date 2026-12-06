@@ -140,7 +140,7 @@ export default function KidsBreathing() {
             </Press>
             {lastFav ? (
               <Press testID="bedtime-favorite-story-button" style={styles.ghost} onPress={() => router.replace(storySessionHref(lastFav))}>
-                <Text style={styles.ghostText} numberOfLines={1}>Play favourite: {lastFav.title}</Text>
+                <Text style={styles.ghostText} numberOfLines={1}>Play favorite: {lastFav.title}</Text>
               </Press>
             ) : null}
           </View>

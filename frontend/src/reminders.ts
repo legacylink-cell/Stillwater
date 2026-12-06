@@ -127,7 +127,7 @@ const GENERAL: Msg[] = [
   { body: "A slow breath, a softer day. Shall we?" },
   { body: "Come back to now. Just a few minutes." },
   { body: "Small moments of calm add up. Here's today's.", url: "/breathe" },
-  { body: "Your favourites are ready to replay anytime.", url: "/journey" },
+  { body: "Your favorites are ready to replay anytime.", url: "/journey" },
 ];
 const STYLE_TAIL: Record<string, string> = {
   spiritual: " Breathe in peace.",
@@ -162,7 +162,7 @@ function buildPool(p: ReminderPrefs, ctx: ReminderContext, lastWave: string | nu
     );
   }
   if (lastWave) {
-    pool.push({ body: "Your favourite sound is ready when you are.", url: `/sounds?wave=${lastWave}` });
+    pool.push({ body: "Your favorite sound is ready when you are.", url: `/sounds?wave=${lastWave}` });
   }
   if (!pool.length || !(ctx.reasons ?? []).length) pool.push(...GENERAL);
   const first = ctx.name?.trim().split(" ")[0];

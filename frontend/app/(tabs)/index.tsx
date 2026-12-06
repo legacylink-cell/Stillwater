@@ -147,7 +147,7 @@ export default function Home() {
 
           {user && favs.data && favs.data.length > 0 ? (
             <View testID="home-favorites">
-              <Text style={styles.section}>Your favourites</Text>
+              <Text style={styles.section}>Your favorites</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.xl }} contentContainerStyle={styles.favRow}>
                   {favs.data.map((s) => (
                     <Press

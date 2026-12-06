@@ -8,7 +8,7 @@ export const VOICES: { id: VoiceId; name: string; desc: string; for: For }[] = [
   { id: "lumiere", name: "Lumiere", desc: "Calm, soothing and meditative", for: "both" },
   { id: "trinity", name: "Trinity", desc: "Slow and soothing, made for sleep", for: "adults" },
   { id: "mira", name: "Mira", desc: "Dreamy British storyteller for bedtime", for: "kids" },
-  { id: "leona", name: "Leona", desc: "Soft, cosy night-time storyteller", for: "kids" },
+  { id: "leona", name: "Leona", desc: "Soft, cozy nighttime storyteller", for: "kids" },
 ];
 export const voicesFor = (kids: boolean) => VOICES.filter((v) => v.for === "both" || v.for === (kids ? "kids" : "adults"));
 

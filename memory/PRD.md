@@ -148,3 +148,4 @@
 - iOS 26 Liquid Glass icon: frontend/assets/Stillwater.icon (icon.json solid sage fill + Assets/feather.png cream glyph, glass layer); app.json ios.icon points to it; root icon.png unchanged (Android/web). Prebuild verified.
 - icon.json: flat (glass false, no shadow/specular/translucency) per user: clean, no frame.
 - Kids story style picker on /generate (kids, not chapters): Surprise me/Mystery/Funny/Magical/Adventure/Cosy, remembered in storage 'kids_story_style'; backend GenerateRequest.story_style → STORY_STYLES narrows shapes + sets tone. Title-line reinforcement in blueprint. Dark icon: icon.json fill-specializations dark navy #1E2840; preview store_assets/app-icon-dark-preview.png
+- American English: all UI/prompt strings converted (favorite, cozy, nighttime, canceled, mom, harbor, neighborhood, fall); story style id 'cozy' (old stored 'cosy' mapped); LLM prompts require American English.

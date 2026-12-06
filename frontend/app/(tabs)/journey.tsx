@@ -120,7 +120,7 @@ export default function Journey() {
             ) : null}
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.xl }} contentContainerStyle={styles.chipRow}>
-            {[{ id: null, label: "All" }, { id: "__fav", label: "♥ Favourites" }, ...moods.map((m) => ({ id: m, label: m }))].map((c) => (
+            {[{ id: null, label: "All" }, { id: "__fav", label: "♥ Favorites" }, ...moods.map((m) => ({ id: m, label: m }))].map((c) => (
               <Press
                 key={c.id ?? "all"}
                 testID={`journey-filter-${c.id ?? "all"}`}

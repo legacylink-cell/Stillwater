@@ -9,7 +9,7 @@ New: Sounds, for deep sleep, calm and focus.
 • Sleep music under any frequency: soft pads, gentle piano, rain or ocean, with a sleep timer that fades out softly.
 • Add a brainwave tone beneath any meditation.
 • A simpler Today screen and a new Sounds tab, so everything is one tap away.
-• Search your saved meditations by mood, and replay favourites anytime without using a monthly meditation.
+• Search your saved meditations by mood, and replay favorites anytime without using a monthly meditation.
 • Today's nature scenes now change with the seasons.
 • A warm welcome after subscribing, and smoother scrolling between tabs.
 
